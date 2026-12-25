@@ -1,45 +1,42 @@
-# Nexus 多车交互与轨迹生成
+# Nexus · ADAgent · WorldEngine
 
-本仓库保留 Nexus 的本地轨迹生成与交互改进，基于 OpenDriveLab/Nexus。原始说明、引用及第三方许可证见 `README_UPSTREAM.md` 和对应目录。
+多智能体交通场景生成与闭环仿真实验。Nexus 沿用仓库根目录，ADAgent 和独立 WorldEngine 分目录维护。
 
-## 包含内容
+| 组件 | 源码与入口 |
+|---|---|
+| Nexus | [模型](nuplan_extent/planning/training/modeling/models/nexus.py) · [多车交互](scripts/nexus_multiagent/) · [交互图与采样研究](scripts/nexus_interaction/) |
+| ADAgent | [主程序](adagent/agent/main.py) · [工具](adagent/tools/) · [Tool06](adagent/tools/tool06_policy_runner/real.py) |
+| WorldEngine | [独立版本](WorldEngine/) · [ADAgent 内置版本](adagent/mcp_servers/worldengine/core/) · [NexusPolicy](adagent/mcp_servers/worldengine/core/projects/SimEngine/worldengine/components/agents/policy/nexus_policy.py) |
 
-- 道路与车辆历史条件、条件掩码、指定事件车未来轨迹。
-- 推理期碰撞、道路与车辆运动学约束，巡航保速和跟车响应。
-- 多车切入、跟驰传播和变道意图引导。
-- 急刹、前车变道暴露静止车、后车快速逼近、对向侵入，以及事件触发重规划。
-- 轨迹导出、物理与响应审计、BEV 示意和运动视频。
+## 闭环接入
 
-这些改进主要在推理与引导阶段，不表示重新训练了 Nexus 权重；意图引导后的行为不能直接作为原始模型自主决策的证据。
+ADAgent 通过 Tool06 调用内置 WorldEngine。启用 Nexus 后，AgentManager 收集历史状态并向独立 Python 进程请求联合轨迹。自车和指定攻击车保留各自策略。独立 WorldEngine 保留原有目录，两个版本有差异。
 
-## 主要入口
+[启动示例](scripts/nexus_multiagent/run_agent.sh) 会设置 ADAGENT_BACKGROUND_POLICY=nexus_policy。自动切换要求 native 模式、存在 collision_target_track 且未开启 collision_only。真实运行会调用外部模型服务，需配置本地认证、服务、场景、资产、仿真环境和权重。
 
-| 内容 | 入口 |
-| --- | --- |
-| 原版安装与使用 | [原版说明](README_UPSTREAM.md)、[安装](docs/install.md)、[演示](docs/demo.md) |
-| 本地复现与环境 | [复现说明](docs/reproduction_scene_gen.md)、`alf_compat_changes.json` |
-| 交互与物理引导 | `nuplan_extent/planning/training/modeling/models/diffusion/omega_*.py` |
-| 最新事件准备与生成 | `scripts/pipeline/prepare_hazard_response_v2.py`、`scripts/pipeline/run_hazard_response_v2.py` |
-| 事件响应引导 | `scripts/pipeline/hazard_response_refiner.py` |
-| 事件验收与示意视频 | `scripts/pipeline/audit_hazard_response_v2.py`、`scripts/pipeline/report_hazard_response_v2.py` |
-| 多车变道生成 | `scripts/pipeline/run_nexus_lane_response_v2.py` |
+- 根目录记为 NEXUS_ROOT，默认从 adagent 的父目录定位。按需设置 NEXUS_PYTHON，默认路径为 ../envs/nexus/bin/python。准备 ../checkpoints/nuplan.ckpt 和 artifacts/nuplan_evaluation/multicity128_official_v2/config.yaml。
+- 在 adagent/environments 下按组件准备独立环境。参考 [依赖](adagent/requirements.txt)、[AlgEngine](WorldEngine/projects/AlgEngine/requirements.txt) 和 [SimEngine](WorldEngine/projects/SimEngine/requirements.txt)。本地填写 [API 配置](adagent/configs/api.json) 中的占位地址，密钥只通过环境变量或 adagent/.env 提供。检查各适配器 settings.json、backend_settings.json 中的 /opt 示例路径。
+- 将 ADAGENT_SIMULATION 指向可用的评测目录。示例指定了历史场景 token，迁移时需匹配本地数据。旧版离线脚本可设置 NEXUS_SCENE_CATALOG 指向本地场景列表。仿真与回放数据、navsim_splits 场景清单、编译扩展、环境和模型权重均需另行准备。
 
-## 交付范围
+## 研究进展
 
-**3DGS 构建部分不在当前交付范围内。** Omniscenegraph 及其依赖、三维高斯重建/训练、资产处理、渲染脚本和对应文档已从当前版本移除。
+- [总体路线](docs/nexus_interaction_roadmap.md) 与 [交互图实施计划](docs/nexus_interaction_graph_plan.md)
+- [风险驱动多车生成 V1–V6](results/nexus_multiagent/) 与 [轻量风险控制](results/nexus_multiagent/risk_control_v6/实验报告.md)
+- [原始基线](results/nexus_interaction/baseline_v1/实验报告.md) · [平滑与裁剪消融](results/nexus_interaction/ablation_v2/实验报告.md) · [第三轮采样与事件挖掘](results/nexus_interaction/parallel_v3/实验报告.md) · [汇总指标](results/metrics/)
 
-`nexus_3dgs/` 沿用历史包名，当前仅保留 Nexus 主流程正在复用的状态编解码、坐标计算、条件编译及碰撞/交互审计工具；这些工具不需要高斯构建或渲染后端。保留原名称是为了兼容现有脚本导入。
+采样改进与交互挖掘仍为独立实验。第三轮筛出的 13 个车对通过规则方案换序及日志回放检查。Nexus 的自然采样尚未在同一候选事件中生成两种都满足质量要求的顺序。
 
-## 环境与验证
+## 本地检查
 
-按安装和复现说明准备 Nexus 环境、nuPlan 数据、地图、缓存和 checkpoint。历史脚本包含原服务器路径及固定案例，迁移后需要配置输入路径。环境、数据、权重、认证配置、密钥、API Token 和视频均未纳入代码交付。
-
-在 Nexus 环境中可运行：
+在已安装依赖的 Nexus 环境，从仓库根目录执行以下命令。
 
 ```bash
-python -B scripts/pipeline/check_nexus_input_modes.py
-python -B scripts/pipeline/check_nexus_timed_event.py
-python -B scripts/pipeline/check_nexus_cruise_guidance.py
+export PYTHONPATH="$PWD:$PWD/scripts/pipeline:$PWD/scripts/nexus_interaction:$PWD/third_party/nuplan-devkit"
+python -B -m unittest discover -s scripts/nexus_interaction -p 'test*.py'
 ```
 
-验证记录见 `VALIDATION.json`；第三方来源见 `DEPENDENCIES.lock.json`；当前文件哈希与来源见 `SOURCE_MANIFEST.json`、`SOURCE_ORIGINS.json`。源码与少量局部检查不替代完整数据集评估。
+第三轮脚本 [run_v3.sh](scripts/nexus_interaction/run_v3.sh) 复用前两轮缓存及 nuPlan 数据，地图路径可设 NUPLAN_MAPS_ROOT。报告中的交互式页面需在本地生成。此源码快照不包含原始数据、API 认证、运行日志和独立 3DGS 构建工程。
+
+[上游 Nexus 说明](README_UPSTREAM.md) · [原有交互工作](docs/NEXUS_HISTORY.md) · [依赖记录](DEPENDENCIES.lock.json) · [验证记录](VALIDATION.json) · [安全检查范围](SECURITY_AUDIT.json)
+
+各组件和第三方代码沿用对应目录中的许可证。参见 [Nexus](LICENSE)、[ADAgent](adagent/LICENSE) 和 [WorldEngine](WorldEngine/LICENSE)。

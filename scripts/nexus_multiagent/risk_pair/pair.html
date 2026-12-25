@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus 02｜两侧车流与自车选择</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f4;color:#163340;font:15px/1.55 system-ui,sans-serif;margin:0}main{width:min(1140px,96vw);margin:20px auto}header{color:#08766b;font-weight:700;letter-spacing:2px}h1{font-size:clamp(20px,3vw,30px);margin:4px 0}nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}article{background:white;padding:10px 14px;border:1px solid #d3dedd;border-radius:14px}article:last-child{border:2px solid #178478}canvas{width:100%;display:block;border-radius:8px;margin:6px 0}strong{float:right;color:#08766b}button,select{background:white;border:1px solid #b6cbc7;border-radius:6px;padding:5px 9px;font:inherit;color:inherit;cursor:pointer;max-width:100%}#play,#demo{background:#106c62;color:white}#msg{padding:8px 12px;background:#deedea;border-left:4px solid #178478}input{flex:1;accent-color:#128477}small{color:#486271}output{font-variant-numeric:tabular-nums}b.bad{color:#b34011}@media(max-width:760px){section{grid-template-columns:1fr}article{padding:8px;font-size:14px}}
+</style>
+<main><header>NEXUS　/　独立实验 02</header><h1>左右两侧同时施压，自车还能匀速避让吗？</h1>
+<nav><button id="demo">联合增益</button><button id="counter">换动作后增益消失</button><button id="plain">普通样本</button><select id="pick" aria-label="样本"></select></nav>
+<div id="msg"></div>
+<nav><b>行驶方向 →</b> <span style="color:#ba4c18">A 切入</span> <span style="color:#097367">B 右后方</span> <span style="color:#764eb0">C 左后方</span> <span style="color:#235fbc">E 自车</span>
+<select id="mode" aria-label="自车动作"><option>各组最小纵向调整</option><option>统一匀速左变道</option><option>统一匀速右变道</option><option>统一直行制动 1 m/s²</option></select></nav>
+<section id="grid"></section>
+<nav><button id="play">播放</button><button id="reset">回到起点</button><input id="time" type="range" min="0" max="80" aria-label="时间"><output id="clock"></output></nav>
+<small>四组使用同一份 Nexus 联合采样。B、C 始终存在，只切换各自的速度调整。默认蓝车选取 287 条轨迹中纵向加速度绝对值最小的可行方案，平局优先直行和 3.5 秒变道。统一动作模式可查看相同动作在哪组失效。未通过表示四秒内车框分离余量曾低于 0.35 米。画面为离线假设轨迹，不代表实际控制器行为。</small>
+</main>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id), rows=D.rows
+const labels=['自然基线','仅调整 B','仅调整 C','共同调整 B + C']
+$('grid').innerHTML=labels.map((s,i)=>'<article><strong id="n'+i+'"></strong><b>'+s+'</b><canvas width="1060" height="310" id="c'+i+'"></canvas><div id="v'+i+'"></div></article>').join('')
+rows.forEach((r,i)=>$('pick').add(new Option((r.group?'复测':'初测')+' · B '+r.b+' m / C '+r.c+' m · '+r.seed+' #'+(r.draw+1),i)))
+let r,timer
+function paint(){
+ const t=+$('time').value, m=$('mode').selectedIndex
+ $('clock').textContent=(t*.05).toFixed(2)+' / 4.00 s'
+ r.responses.forEach((o,i)=>{
+ const g=$('c'+i).getContext('2d'), x=u=>530+(u-t*.5)*21,y=v=>155-v*21
+ const key=m?o.choices[m-1]:o.best
+ const [side,w,d,path]=D.lib[key<0?D.lib.findIndex(([s,a,h])=>s==['','L','R','M'][m]&&a==(m===3?-1:0)&&h==3.5):key]
+ $('n'+i).textContent=o.count+' / 287 可用'
+ $('v'+i).innerHTML=({M:'直行',L:'左变道',R:'右变道'}[side])+(side==='M'?'':' '+d+' s')+'　'+(w===0?'匀速':(w>0?'加速 ':'减速 ')+Math.abs(w)+' m/s²')+'　'+(key<0?'<b class="bad">未通过</b>':'通过')
+ g.fillStyle='#142c38';g.fillRect(0,0,1060,310);g.fillStyle='#314553';g.fillRect(0,y(5.4),1060,226.8)
+ for(let z of [-5.4,-1.8,1.8,5.4]){
+ g.strokeStyle='#bdcbcf';g.lineWidth=2;g.setLineDash(Math.abs(z)<2?[42,38]:[]);g.lineDashOffset=t*10.5
+ g.beginPath();g.moveTo(0,y(z));g.lineTo(1060,y(z));g.stroke()}
+ g.setLineDash([])
+ const b=r.cars[i%2].map(v=>[v,-3.6,0]),c=r.cars[i<2?2:3].map(v=>[v,3.6,0])
+ for(const [p,color,name] of [[D.attack,'#ff9a66','A'],[b,'#54e3c8','B'],[c,'#cfacff','C'],[path,'#86b8ff','E']]){
+ g.strokeStyle=color;g.lineWidth=4;g.globalAlpha=.65;g.beginPath()
+ p.forEach(([u,v],j)=>j?g.lineTo(x(u),y(v)):g.moveTo(x(u),y(v)));g.stroke();g.globalAlpha=1
+ const [u,v,h]=p[t];g.save();g.translate(x(u),y(v));g.rotate(-h)
+ g.fillStyle=color;g.globalAlpha=name==='E'?.78:1;g.fillRect(-49.35,-19.95,98.7,39.9)
+ g.globalAlpha=1;g.fillStyle='#102735';g.fillRect(26,-15,10,30);g.font='bold 28px sans-serif';g.fillText(name,-14,10);g.restore()}
+ })}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function choose(i){stop();r=rows[i];$('pick').value=i;$('mode').selectedIndex=0;$('time').value=53
+ $('msg').textContent=r.delta>0?'仅调整一侧都能匀速避让。两侧同时调整，纵向加速度至少需改变 '+r.delta+' m/s²。可切换到统一动作验证。':r.original?'原动作集显示需要制动。扩大变道时长和速度选择后，自车仍能匀速通过。':'两侧车流改变了候选数量，自车仍有匀速避让的选择。';paint()}
+$('pick').onchange=()=>choose(+$('pick').value)
+$('demo').onclick=()=>choose(rows.findIndex(v=>v.delta===.3))
+$('counter').onclick=()=>choose(rows.findIndex(v=>v.original>0&&!v.delta))
+$('plain').onclick=()=>choose(rows.findIndex(v=>!v.original))
+$('mode').onchange=paint;$('time').oninput=()=>{stop();paint()}
+$('reset').onclick=()=>{stop();$('time').value=0;paint()}
+$('play').onclick=()=>{if(timer)return stop();if(+$('time').value>=53)$('time').value=0;$('play').textContent='暂停';timer=setInterval(()=>{$('time').value=+$('time').value+1;paint();if(+$('time').value>=80)stop()},75)}
+$('demo').onclick()
+</script></html>

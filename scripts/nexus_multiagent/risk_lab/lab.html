@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus 03 · 自车滚动响应</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f4;color:#173642;font:15px/1.55 system-ui,sans-serif;margin:0}main{width:min(1180px,96vw);margin:18px auto}header{font-weight:bold;color:#157967;letter-spacing:2px}h1{font-size:clamp(20px,3vw,31px);margin:3px 0}nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}button,select{background:white;color:inherit;border-radius:7px;border:1px solid #b6c9c4;cursor:pointer;font:inherit;padding:5px 9px;max-width:100%}#play,#demo{background:#136859;color:white}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}article{background:white;border:1px solid #d7e0dc;border-radius:13px;padding:10px 14px}article:last-child{border:2px solid #138472}canvas{display:block;width:100%;border-radius:7px;margin:7px 0}strong{float:right;color:#117465}#msg{background:#dfefea;border-left:4px solid #178478;padding:7px 12px}input{accent-color:#137365;flex:1}small{color:#47606b}.warn{color:#b34d26}output{font-variant-numeric:tabular-nums}@media(max-width:760px){section{grid-template-columns:1fr}article{font-size:14px;padding:8px}}
+</style><main>
+<header>NEXUS　/　独立实验 03</header><h1>同一次切入，自车会变道还是制动？</h1>
+<nav><button id="demo">引导改变决策</button><button id="unchanged">选择不变</button><button id="conflict">间距不足</button><select id="pick" aria-label="场景"></select><label>额外延迟 <select id="delay"><option>0 秒</option><option selected>0.5 秒</option><option>1 秒</option></select></label></nav>
+<div id="msg"></div>
+<nav><b>行驶方向 →</b><span style="color:#205eb5">E 自车</span><span style="color:#b74915">A 切入车</span><span style="color:#077466">绿色为选中的辅助车</span><span>灰色为其他车</span><small>白框为当前时刻，细线为轨迹</small></nav>
+<section id="grid"></section>
+<nav><button id="play">播放</button><button id="reset">回到起点</button><input aria-label="时间" id="time" type="range" min="0" max="80"><output id="clock"></output></nav>
+<small>四组共用同一次初始采样的随机种子。自车在 0.5 秒首次观测到切入，再等待所选延迟，每 0.5 秒重新规划。四秒内最低车框余量低于 0.35 米标橙，负值表示重叠。右上角为 287 条离线候选中通过间距检查的数量。灰车可随联合去噪产生小幅变化。背景车按生成轨迹回放，蓝车由独立规划器控制。</small></main>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id), rows=D.rows
+const labels=['自然基线','采样后调整','去噪弱引导 · 0.25','去噪强引导 · 0.70']
+$('grid').innerHTML=labels.map((s,i)=>'<article><strong id="n'+i+'"></strong><b>'+s+'</b><canvas width="1260" height="298" id="c'+i+'"></canvas><div id="v'+i+'"></div></article>').join('')
+rows.forEach((r,i)=>$('pick').add(new Option('布局 '+(r.layout+1)+' · '+r.seed+' #'+(r.draw+1)+' · 选 '+r.pick.k,i)))
+let r,timer
+const direction=e=>e.side>0?'向左变道':e.side<0?'向右变道':'保持车道'
+function paint(){
+ const t=+$('time').value, d=$('delay').selectedIndex
+ const a=r.runs[0].ego[d],b=r.runs[3].ego[d]
+ $('msg').textContent='选中 '+r.pick.k+'　｜　自然组'+direction(a)+'，强引导组'+direction(b)+'。两组峰值减速度分别为 '+a.peak.toFixed(1)+' 和 '+b.peak.toFixed(1)+' m/s²。'
+ $('clock').textContent=(t*.05).toFixed(2)+' / 4.00 s'
+ r.runs.forEach((o,i)=>{
+ const e=o.ego[d],g=$('c'+i).getContext('2d'),x=u=>755+(u-t*.5)*18,y=v=>149-v*18
+ $('n'+i).textContent=o.count+' / 287 可用'
+ $('v'+i).innerHTML=direction(e)+'　峰值减速 '+e.peak.toFixed(1)+' m/s²　<span class="'+(e.gap<.35?'warn':'')+'">最小余量 '+e.gap.toFixed(2)+' m（'+e.closest+'）</span>'
+ g.fillStyle='#142c38';g.fillRect(0,0,1260,298);g.fillStyle='#334958';g.fillRect(0,y(5.4),1260,194.4)
+ for(let z of [-5.4,-1.8,1.8,5.4]){
+ g.strokeStyle='#bdcbcf';g.lineWidth=2;g.setLineDash(Math.abs(z)<2?[42,38]:[]);g.lineDashOffset=t*9
+ g.beginPath();g.moveTo(0,y(z));g.lineTo(1260,y(z));g.stroke()}
+ g.setLineDash([])
+ const actors=o.x.map((p,j)=>[p.map(u=>[u,[-3.6,3.6,-3.6,3.6][j],0]),'BCDF'[j]===r.pick.k?'#52ebbf':'#a8b9c1','BCDF'[j]])
+ actors.push([D.a,'#ff9659','A'],[e.path,'#82baff','E'])
+ for(const [p,color,name] of actors){
+ g.strokeStyle=color;g.lineWidth=4;g.globalAlpha=.6;g.beginPath()
+ p.forEach(([u,v],j)=>j?g.lineTo(x(u),y(v)):g.moveTo(x(u),y(v)));g.stroke();g.globalAlpha=1}
+ for(const [p,color,name] of actors){
+ const [u,v,h]=p[t];g.save();g.translate(x(u),y(v));g.rotate(-h);g.fillStyle=color;g.fillRect(-42.3,-17.1,84.6,34.2)
+ g.strokeStyle='white';g.lineWidth=1.6;g.strokeRect(-42.3,-17.1,84.6,34.2)
+ g.fillStyle='#102735';g.fillRect(22,-13,9,26);g.font='bold 26px sans-serif';g.fillText(name,-12,9);g.restore()}
+ })}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function choose(i,d){stop();r=rows[i];$('pick').value=i;$('delay').selectedIndex=d;$('time').value=61;paint()}
+$('pick').onchange=()=>choose(+$('pick').value,$('delay').selectedIndex)
+$('demo').onclick=()=>choose(rows.findIndex(v=>v.runs[0].ego[1].side!==v.runs[3].ego[1].side&&v.runs[2].ego[1].side===v.runs[0].ego[1].side),1)
+$('unchanged').onclick=()=>choose(0,2)
+$('conflict').onclick=()=>choose(rows.findIndex(v=>v.runs[0].ego[0].gap>=.35&&v.runs[1].ego[0].gap<0),0)
+$('delay').onchange=paint;$('time').oninput=()=>{stop();paint()}
+$('reset').onclick=()=>{stop();$('time').value=0;paint()}
+$('play').onclick=()=>{if(timer)return stop();if(+$('time').value>=61)$('time').value=0;$('play').textContent='暂停';timer=setInterval(()=>{$('time').value=+$('time').value+1;paint();if(+$('time').value>=80)stop()},75)}
+$('demo').onclick()
+</script></html>

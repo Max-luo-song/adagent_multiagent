@@ -1,23 +1,11 @@
 {
-  "date_utc": "2026-11-17",
-  "delivery_scope": "Nexus trajectory generation and interaction only; no 3DGS construction",
-  "python_syntax_files": 369,
-  "checks": [
-    {
-      "command": "python -B scripts/pipeline/check_nexus_input_modes.py",
-      "status": "passed",
-      "exit_code": 0
-    },
-    {
-      "command": "python -B scripts/pipeline/check_nexus_timed_event.py",
-      "status": "passed",
-      "exit_code": 0
-    },
-    {
-      "command": "python -B scripts/pipeline/check_nexus_cruise_guidance.py",
-      "status": "passed",
-      "exit_code": 0
-    }
-  ],
-  "scope": "Local regression checks; not full dataset evaluation."
+  "previous_snapshot": "5832c456a7b2412b12ff77ea1fba9e9cf1cc78a4",
+  "nexus_interaction_unittest_passed": 24,
+  "adagent_test_worldengine_library_env_passed": 3,
+  "changed_files_checked": {
+    "python_compile": 1449,
+    "json_parse": 20,
+    "bash_syntax": 43
+  },
+  "limitations": "No full simulation, training or Ray launch repeated for this snapshot. Provide external dependencies, services, paths, assets and weights."
 }

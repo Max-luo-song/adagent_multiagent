@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus · 交互与运动复核</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1480px;padding:2.6vw;color:#16334a;background:#eff4f6;font:15px/1.65 system-ui}small{letter-spacing:.16em;font:bold 12px monospace;color:#157871}h1{font-size:26px;margin:5px 0 18px}h2{font-size:17px;margin:10px 15px}button,select{font:inherit;background:white;color:#15354b;border:1px solid #cddbe1;border-radius:7px;padding:6px 11px;max-width:100%;cursor:pointer}button.on{background:#123b53;color:white}nav,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}section{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0}article{min-width:265px;flex:1;border-radius:13px;overflow:hidden;background:white}p{margin:12px 15px;min-height:52px}aside{font-size:14px;color:#436176}canvas{width:100%;display:block;background:#10283b}input{flex:1;min-width:140px;accent-color:#127c77}
+table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap}th:first-child,td:first-child{text-align:left}td,th{border-bottom:1px solid #ecf1f4;padding:8px}tr:last-child td{border:0}td:not(:first-child){font:15px monospace}
+#box{background:white;border-radius:12px;padding:14px;overflow:auto}strong{color:#006f6b}#details{font-weight:500}
+</style>
+<small>NEXUS / NUPLAN　·　03</small><h1>运动连续性与双车通行顺序</h1>
+<nav><button id="data" class="on">真实事件与换序检查</button><button id="sample">Nexus 采样对照</button></nav>
+<div id="box"></div>
+<nav><button id="prev">上一条</button><select id="event"></select><button id="next">下一条</button>
+<select id="seed"></select><select id="left"></select><select id="right"></select></nav>
+<div id="details"></div><section id="panels"></section>
+<footer><button id="play" class="on">播放</button><input type="range" id="t" min="0" max="32" value="12"><strong id="time"></strong><label>视野 <select id="zoom"><option>80</option><option>40</option><option>140</option><option>220</option></select> 米</label></footer>
+<aside id="note"></aside>
+<script>
+const db=/*DATA*/, $=id=>document.getElementById(id),sel=$('event')
+const names=['原始默认','仅地图','分通道裁剪','居中平滑','裁剪 + 居中平滑']
+const modes=['default','map','channel','center','combined']
+let phase='data'
+const panels=Array.from({length:3},()=>{let el=document.createElement('article');el.innerHTML='<h2></h2><canvas width="720" height="720"></canvas><p></p>';$('panels').append(el);return el})
+for(let i=0;i<8;i++)$('seed').add(new Option('种子 '+i,i))
+names.forEach((name,i)=>{for(let key of ['left','right'])$(key).add(new Option(name,i))})
+$('left').value='1';$('right').value='4'
+function refresh(id){
+phase=id
+for(let name of ['sample','data'])$(name).className=name===phase?'on':''
+let sampled=phase==='sample'
+for(let name of ['seed','left','right'])$(name).hidden=!sampled
+sel.length=0
+const list=sampled?db.samples:db.events
+for(let c of list)sel.add(new Option('#'+c.eid+'　'+(sampled?({cross:'交叉',cutin:'切入',merge:'汇入'}[c.kind]):c.clear?'双向通过复核':c.dual?'双向待复核':'单向或未找到方案'),c.eid))
+sel.value=String(sampled?12:list.find(c=>c.clear).eid)
+$('box').innerHTML=sampled?'<table><tr><th>固定地图约束</th><th>行程 m</th><th>首段超阈</th><th>后段超阈</th><th>目标碰撞</th><th>涉及第三车</th><th>有序且合格</th></tr>'+modes.map((m,j)=>{let z=db.metrics[m],a=z.all;return '<tr>'+[names[j],z.travel.toFixed(2),a.first,a.later,a.collision,a.third,a.good].map(x=>'<td>'+x+'</td>').join('')+'</tr>'}).join('')+'</table>':
+'<strong>真实日志与地图核验 '+list.length+' 对　/　可换序 '+list.filter(x=>x.dual).length+' 对　/　通过第三车及加速度复核 '+list.filter(x=>x.clear).length+' 对</strong><br>左右顺序由分段速度规则验证。两套方案只用于说明地图路径上的时间余量，尚未作为 Nexus 的条件。'
+$('note').textContent='蓝色 A，橙色 B，黄圆为固定候选区。只画两辆目标车，灰线为车道中心线。'+(sampled?'每组 216 个候选 × 8 个种子。质量列沿用第一轮口径。衔接突变单独显示，位置按 0.5 秒观测，回放以 0.25 秒插值。':'只检查日志中可见的第三车，未考虑信号灯、让行规则和其他车随干预产生的响应。不可据此判断现实通行优先权。')
+draw()}
+function mid(track){
+return Array.from({length:33},(_,i)=>{let a=track[Math.floor(i/2)],b=track[Math.ceil(i/2)]
+if(!a||!b)return null
+return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(Math.sin(a[2])+Math.sin(b[2]),Math.cos(a[2])+Math.cos(b[2]))]})}
+function draw(){
+let sampled=phase==='sample',c=(sampled?db.samples:db.events).find(e=>e.eid===+sel.value),t=+$('t').value,s=720/(+$('zoom').value)
+if(!c)return
+$('time').textContent=(t/4).toFixed(2)+' s'
+$('details').textContent=sampled?'场景 '+c.uid+' · '+c.split+' · 两组相同历史和随机种子':c.city+' · '+c.split+' · 地图候选排序 '+c.rank+' / '+c.count+' · 当前场景 '+c.uid
+panels.forEach((el,i)=>{
+let xy,title,description
+if(i===0){xy=c.logged.map(mid);title='真实日志';description=sampled?'半透明线为未来轨迹，缺帧时隐藏车辆。':(c.label==='A_FIRST'?'A 先通过':'B 先通过')+' · 进入时刻 A '+c.order_times[0][0]+' s / B '+c.order_times[1][0]+' s'}
+else if(sampled){
+let j=+$(i===1?'left':'right').value,r=c.runs[j][+$('seed').value]
+title=names[j];xy=r.xy.map(mid)
+let flags=r.flags.map(k=>({jump:'衔接突变',collision:'两车碰撞',third:'第三车碰撞',first:'首段超阈',later:'后段超阈',far:'远离车道'}[k]))
+description=({A_FIRST:'A 先通过',B_FIRST:'B 先通过',UNKNOWN:'未决',INDEPENDENT:'绕开'}[r.label])+' · '+(flags.join(' / ')||'无超阈项')
+}else{
+let r=c.plans[i-1];title=i===1?'A 先 · 规则方案':'B 先 · 规则方案'
+xy=r?r.xy.map((path,k)=>path.map((p,j)=>[...p,r.heading[k][j]])):[]
+description=r?'进入时刻 A '+r.times[0][0]+' s / B '+r.times[1][0]+' s · '+(r.third?'第三车碰撞':'无已观测碰撞')+' · 峰值 '+r.peak.toFixed(1)+' m/s²':'当前搜索范围内没有找到方案'}
+el.querySelector('h2').textContent=title;el.querySelector('p').textContent=description
+let ctx=el.querySelector('canvas').getContext('2d')
+ctx.setTransform(s,0,0,-s,360,360);ctx.clearRect(-300,-300,600,600)
+function line(points,color,w){let pen=false;ctx.beginPath();for(let p of points){if(!p){pen=false;continue}if(pen)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);pen=true}ctx.strokeStyle=color;ctx.lineWidth=w/s;ctx.stroke()}
+for(let path of c.lanes)line(path,'#38566c',2)
+ctx.beginPath();ctx.arc(0,0,1.6,0,2*Math.PI);ctx.fillStyle='#ffda63';ctx.fill()
+xy.forEach((path,k)=>{let color=k?'#ff965b':'#39d9f2';line(path,color+'66',4);line(path.slice(0,t+1),color,5)
+if(!path[t])return
+let [x,y,h]=path[t],[l,w]=c.size[k];ctx.save();ctx.translate(x,y);ctx.rotate(h);ctx.fillStyle=color;ctx.fillRect(-l/2,-w/2,l,w);ctx.fillStyle='#fff';ctx.fillRect(l*.28,-w*.4,l*.11,w*.8);ctx.restore()})
+})}
+for(let id of ['data','sample'])$(id).onclick=()=>refresh(id)
+for(let id of ['event','left','right','seed','zoom','t'])$(id).oninput=draw
+for(let [id,j] of [['prev',-1],['next',1]])$(id).onclick=()=>{sel.selectedIndex=(sel.selectedIndex+j+sel.length)%sel.length;draw()}
+let timer
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='播放'}else{$('play').textContent='暂停';timer=setInterval(()=>{$('t').value=(+$('t').value+1)%33;draw()},250)}}
+refresh('data')
+</script></html>

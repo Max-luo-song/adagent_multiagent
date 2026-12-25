@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>危险交通交互对照</title>
+<style>
+body {font:16px system-ui,sans-serif;background:#f0f4f7;color:#192f3d;margin:0}
+main {max-width:1250px;margin:auto;padding:20px 14px}
+p {line-height:1.6}
+.controls {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+button,select {padding:8px;font:inherit;border:1px solid #b0c1cc;border-radius:7px;background:white}
+button {cursor:pointer}
+#seek {flex:1}
+.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+article {background:white;border-radius:9px;overflow:hidden}
+h2 {font-size:19px;margin:10px}
+canvas {display:block;width:100%}
+.status {margin:10px;font-variant-numeric:tabular-nums;line-height:1.6}
+</style>
+<main>
+<h1>急刹连锁与路口交叉</h1>
+<p>左右采用相同初始条件。红车按场景脚本行驶，绿、蓝、紫三辆车由各侧策略控制。车框和速度都来自实际执行状态。</p>
+<div class="controls">
+<label>场景 <select id="kind"><option value="queue">队列急刹</option><option value="crossing" selected>垂直交叉</option></select></label>
+<label>初始条件 <select id="variant"><option value="0">布置 A</option><option value="1" selected>布置 B</option></select></label>
+<label>事件 <select id="risk"><option value="1">冲突组</option><option value="0">低风险对照</option></select></label>
+<button id="play">从头播放</button>
+<button id="jump">看首次重叠</button>
+<label for="seek">时间</label><input id="seek" type="range" min="0" max="8" step=".01" value="2.25"><output id="clock"></output>
+</div>
+<p id="role"></p>
+<div class="pair">
+<article><h2>WorldEngine IDM</h2><canvas id="idm" width="610" height="320"></canvas><div class="status" id="idm_status"></div></article>
+<article><h2>Nexus 联合预测与规划</h2><canvas id="nexus" width="610" height="320"></canvas><div class="status" id="nexus_status"></div></article>
+</div>
+<p>场景为仿真构造。碰撞指标来自车框几何检测，结果可能包含碰撞后的状态。过路口的浅色方块标出共同冲突区。</p>
+</main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id)
+const seek=$('seek'), kind=$('kind'), variant=$('variant'), risk=$('risk')
+const names={ego:'红',lead:'绿',rear:'蓝',tail:'紫'}
+const colors={ego:'#ff847b',lead:'#78e2a1',rear:'#66caff',tail:'#d6adff'}
+let anim=null
+function draw(){
+  const t=+seek.value, i=Math.min(15,Math.floor(2*t)), u=2*t-i
+  $('clock').textContent=t.toFixed(2)+' 秒'
+  const crossing=kind.value==='crossing'
+  const doc=data[[kind.value,variant.value,risk.value].join('_')]
+  $('jump').disabled=Object.values(doc).every(row=>row.stats.first_contact_s===null)
+  $('role').textContent=crossing?'红车自下而上，三辆背景车从左侧依次接近路口。':'红车领头，后面依次是绿、蓝、紫三辆背景车。'
+  for(const [policy,row] of Object.entries(doc)){
+    const ctx=$(policy).getContext('2d')
+    const x0=crossing?391:430-5*doc.idm.frames[i].ego[0], y0=154, scale=crossing?5.8:5
+    const x=p=>x0+scale*p, y=p=>y0-scale*p
+    ctx.fillStyle='#2a414f';ctx.fillRect(0,0,610,320)
+    ctx.fillStyle='#395463';ctx.fillRect(0,y(1.7),610,3.4*scale)
+    if(crossing){
+      ctx.fillRect(x(-1.7),0,3.4*scale,320)
+      ctx.fillStyle='#7e8893';ctx.fillRect(x(-1.7),y(1.7),3.4*scale,3.4*scale)
+    }
+    const speeds=[]
+    for(const [key,from] of Object.entries(row.frames[i])){
+      const to=row.frames[i+1][key]
+      const p=from.map((v,j)=>v+u*(to[j]-v))
+      ctx.save();ctx.translate(x(p[0]),y(p[1]));ctx.rotate(-p[2])
+      ctx.fillStyle=colors[key];ctx.fillRect(-scale*p[5]/2,-5,scale*p[5],10);ctx.restore()
+      speeds.push(names[key]+' '+(Math.hypot(p[3],p[4])*3.6).toFixed(0))
+    }
+    const hit=row.stats.first_contact_s
+    $(policy+'_status').textContent=speeds.join('　')+' km/h　｜　'+(hit===null?'本次未检出车框重叠':('首次车框重叠 '+hit.toFixed(2)+' 秒'))
+  }
+}
+function stop(){if(anim!==null)cancelAnimationFrame(anim);anim=null;$('play').textContent='从头播放'}
+$('play').onclick=()=>{
+  if(anim!==null)return stop()
+  let start
+  function tick(now){if(start===undefined)start=now;seek.value=Math.min(8,(now-start)/1600);draw();if(+seek.value<8)anim=requestAnimationFrame(tick);else stop()}
+  $('play').textContent='暂停';anim=requestAnimationFrame(tick)
+}
+$('jump').onclick=()=>{
+  const doc=data[[kind.value,variant.value,risk.value].join('_')]
+  const times=Object.values(doc).map(row=>row.stats.first_contact_s).filter(t=>t!==null)
+  if(times.length){stop();seek.value=Math.min(...times);draw()}
+}
+for(const s of [kind,variant,risk,seek])s.oninput=()=>{stop();draw()}
+draw()
+</script>

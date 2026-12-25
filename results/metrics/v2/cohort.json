@@ -1,0 +1,87 @@
+{
+  "dev": {
+    "trips": 40,
+    "windows": 320,
+    "candidates": 749,
+    "original": 478,
+    "slow_supported": 0,
+    "observed": 29,
+    "accepted": 13,
+    "scenes": 11,
+    "trip_support": 10,
+    "dual": 0,
+    "types": {
+      "merge": 12,
+      "cross": 1
+    },
+    "reasons": {
+      "bypass": 54,
+      "undetermined": 666,
+      "edge_contact": 11,
+      "supported": 13,
+      "no_convergence": 3,
+      "parallel": 2
+    },
+    "audit": 5,
+    "old_hit": 1,
+    "new_hit": 1
+  },
+  "holdout": {
+    "trips": 38,
+    "windows": 304,
+    "candidates": 595,
+    "original": 334,
+    "slow_supported": 2,
+    "observed": 37,
+    "accepted": 13,
+    "scenes": 8,
+    "trip_support": 8,
+    "dual": 0,
+    "types": {
+      "merge": 10,
+      "cross": 2,
+      "cutin": 1
+    },
+    "reasons": {
+      "undetermined": 513,
+      "edge_contact": 15,
+      "supported": 13,
+      "no_convergence": 7,
+      "bypass": 45,
+      "no_crossing": 1,
+      "parallel": 1
+    },
+    "audit": 4,
+    "old_hit": 0,
+    "new_hit": 0
+  },
+  "all": {
+    "trips": 78,
+    "windows": 624,
+    "candidates": 1344,
+    "original": 812,
+    "slow_supported": 2,
+    "observed": 66,
+    "accepted": 26,
+    "scenes": 19,
+    "trip_support": 18,
+    "dual": 0,
+    "types": {
+      "merge": 22,
+      "cross": 3,
+      "cutin": 1
+    },
+    "reasons": {
+      "bypass": 99,
+      "undetermined": 1179,
+      "edge_contact": 26,
+      "supported": 26,
+      "no_convergence": 10,
+      "parallel": 3,
+      "no_crossing": 1
+    },
+    "audit": 9,
+    "old_hit": 1,
+    "new_hit": 1
+  }
+}

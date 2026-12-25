@@ -1,0 +1,111 @@
+{
+  "active_profile": "minimax_m4",
+  "retrieval": {
+    "api_key_env": "DASHSCOPE_API_KEY",
+    "embedding_url": "https://dashscope.aliyuncs.com/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
+    "embedding_model": "qwen3-vl-embedding",
+    "embedding_dimensions": 768,
+    "embedding_fps": 1,
+    "embedding_timeout": 120,
+    "rerank_url": "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank",
+    "rerank_model": "qwen3-vl-rerank",
+    "rerank_timeout": 240
+  },
+  "qwen_flash": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "qwen3.8-flash",
+    "api_key_env": "QWEN_FLASH_API_KEY",
+    "timeout": 300,
+    "max_tokens": 65536,
+    "image_tool_choice": "auto",
+    "request_dialect": "qwen",
+    "thinking_mode": "enabled",
+    "reasoning_effort": "medium",
+    "tool_choice_policy": "auto"
+  },
+  "ds_flash": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "deepseek-v4.1-flash-1017",
+    "api_key_env": "DEEPSEEK_FLASH_API_KEY",
+    "timeout": 300,
+    "max_tokens": 65536,
+    "request_dialect": "thinking",
+    "thinking_mode": "enabled",
+    "reasoning_effort": "max",
+    "tool_choice_policy": "auto"
+  },
+  "mimo_pro": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "mimo-v2.5-pro",
+    "api_key_env": "MIMO_PRO_API_KEY",
+    "timeout": 240,
+    "max_tokens": 8192
+  },
+  "glm_flash": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "z-ai/glm-5.3-flash",
+    "api_key_env": "GLM_FLASH_API_KEY",
+    "timeout": 2400,
+    "max_tokens": 131072,
+    "request_dialect": "thinking",
+    "thinking_mode": "enabled",
+    "reasoning_effort": "high",
+    "tool_choice_policy": "auto"
+  },
+  "tool_profiles": {
+    "failure_analyzer": "minimax_m4",
+    "edit_planner": "minimax_m4",
+    "attack_editor": "minimax_m4"
+  },
+  "reasoning_effort": "medium",
+  "tool_efforts": {
+    "failure_analyzer": "low",
+    "edit_planner": "medium",
+    "attack_editor": "low"
+  },
+  "kimi": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "kimi-k3.1-pro",
+    "api_key_env": "KIMI_K31_PRO_API_KEY",
+    "timeout": 300,
+    "max_tokens": 65536,
+    "reasoning_effort": "low",
+    "request_dialect": "kimi",
+    "thinking_mode": "enabled",
+    "tool_choice_policy": "auto"
+  },
+  "kimi_k3": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "kimi-k3.1-pro",
+    "api_key_env": "KIMI_K31_PRO_API_KEY",
+    "timeout": 300,
+    "max_tokens": 65536,
+    "reasoning_effort": "low",
+    "request_dialect": "kimi",
+    "thinking_mode": "enabled",
+    "tool_choice_policy": "auto"
+  },
+  "gpt6": {
+    "base_url": "https://gateway.example.invalid/v1",
+    "model": "gpt-6.2-sol",
+    "api_key_env": "GPT_API_KEY",
+    "timeout": 300,
+    "max_tokens": 65536,
+    "request_dialect": "openai",
+    "thinking_mode": "enabled",
+    "reasoning_effort": "medium",
+    "tool_choice_policy": "auto"
+  },
+  "minimax_m4": {
+    "base_url": "https://provider.example.invalid/v1",
+    "model": "MiniMax-M4",
+    "api_key_env": "MINIMAX_M4_API_KEY",
+    "timeout": 120,
+    "max_tokens": 65536,
+    "image_tool_choice": "auto",
+    "request_dialect": "openai",
+    "thinking_mode": "enabled",
+    "reasoning_effort": "medium",
+    "tool_choice_policy": "auto"
+  }
+}

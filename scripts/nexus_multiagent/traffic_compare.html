@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主车切入后，多辆背景车怎么走？</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; font: 16px system-ui, sans-serif; background: #f3f6f9; color: #152b38 }
+main { max-width: 1320px; margin: auto; padding: 22px 14px }
+h1 { font-size: clamp(25px,4vw,38px); margin: 0 0 6px }
+p { margin: 8px 0 14px; line-height: 1.5 }
+.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+article { border: 1px solid #d4dfe5; border-radius: 10px; background: white; overflow: hidden }
+header { padding: 10px 12px }
+h2 { margin: 0 0 5px; font-size: clamp(16px,2.4vw,23px) }
+canvas { display: block; width: 100% }
+.controls, .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 }
+button, select { border: 1px solid #90a9b9; background: white; color: inherit; border-radius: 7px; padding: 8px 10px; font: inherit }
+button { cursor: pointer }
+#play { background: #173e57; color: white }
+#time { flex: 1; min-width: 100px }
+.legend span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--car); margin-right: 5px }
+#reading { padding: 12px 14px; background: #e5f0fd; border-radius: 8px; min-height: 54px }
+small { color: #405766 }
+</style>
+<main>
+<h1 id="heading">主车切入后，多辆背景车怎么走？</h1>
+<p id="intro">两边蓝色主车执行同一段切入。看绿车怎么避让，再看紫车是否因此多了一个同道前车。</p>
+<div class="controls">
+  <label>外侧车道 <select id="occupied"><option value="0">前方有空位</option><option value="1">旁边有一辆车</option></select></label>
+  <label id="maneuver-control" hidden>主车动作 <select id="maneuver"><option value="1">切入</option><option value="0">直行</option></select></label>
+  <button id="play">从头播放</button>
+  <button data-time="2.5">看绿车选道</button>
+  <button data-time="8">看紫车结果</button>
+</div>
+<div class="legend">
+  <span style="--car:#65b6ff">主车</span><span style="--car:#7bdf97">背景车 1</span>
+  <span style="--car:#d9acff">背景车 2</span><span style="--car:#a6b2bc">其他车</span>
+</div>
+<div class="pair">
+  <article><header><h2 id="title0">普通 IDM</h2><div id="speed0"></div></header><canvas id="road0" width="660" height="206" aria-label="左侧仿真回放"></canvas></article>
+  <article><header><h2 id="title1">Nexus 接入后的控制器</h2><div id="speed1"></div></header><canvas id="road1" width="660" height="206" aria-label="右侧仿真回放"></canvas></article>
+</div>
+<div class="controls">
+  <label for="time">仿真时间</label><input id="time" type="range" min="0" max="8" value="2.5" step=".01"><output id="clock" for="time"></output>
+</div>
+<p id="reading" aria-live="off"></p>
+<small>WorldEngine 原生直道受控运行，种子 400。两侧采用相同、随主车移动的镜头。车标数字区分背景车。绿、紫和前方灰车共三辆受控背景车。远处车辆可能超出镜头。</small>
+</main>
+<script>
+const replays = __DATA__
+const optimized = __OPTIMIZED__
+const colors = {ego:'#65b6ff', green:'#7bdf97', purple:'#d9acff', far:'#a6b2bc', lead:'#a6b2bc', outer:'#a6b2bc'}
+const $ = id => document.getElementById(id)
+const seek = $('time'), occupied = $('occupied'), maneuver = $('maneuver'), play = $('play')
+if (optimized) {
+  $('heading').textContent = '紫车保持巡航，绿车怎么选道？'
+  $('intro').textContent = '两边主车动作一样。左右都由 Nexus 联合预测，右边给紫车加了直道巡航和跟车逻辑。'
+  $('title0').textContent = '原 Nexus 控制器'
+  $('title1').textContent = '加入巡航逻辑后'
+  $('maneuver-control').hidden = false
+}
+let animation = null
+function at(track, t) {
+  const i = Math.min(15, Math.floor(t * 2)), f = t * 2 - i
+  return track[i].map((v,j) => v + f * (track[i+1][j] - v))
+}
+function paint(canvas, scene, t) {
+  const ctx = canvas.getContext('2d')
+  const x0 = at(scene.ego,t)[0]
+  const x = meters => 402 + 7.6 * (meters - x0)
+  const y = meters => 161 - 15 * meters
+  ctx.fillStyle = '#243847'
+  ctx.fillRect(0,0,660,206)
+  ctx.strokeStyle = '#788c9a'
+  ctx.lineWidth = 1.4
+  for (const line of [-1.7,1.7,5.1,8.5]) {
+    ctx.beginPath()
+    ctx.moveTo(0,y(line))
+    ctx.lineTo(660,y(line))
+    ctx.stroke()
+  }
+  for (const [key, track] of Object.entries(scene)) {
+    const [px,py,heading,,,length,width] = at(track,t)
+    ctx.save()
+    ctx.translate(x(px),y(py))
+    ctx.rotate(-heading)
+    ctx.fillStyle = colors[key]
+    ctx.strokeStyle = '#142730'
+    ctx.lineWidth = 2
+    ctx.fillRect(-3.8*length,-6*width,7.6*length,12*width)
+    ctx.strokeRect(-3.8*length,-6*width,7.6*length,12*width)
+    if (key === 'green' || key === 'purple' || key === 'ego') {
+      ctx.fillStyle = '#142730'
+      ctx.font = 'bold 16px system-ui'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(key === 'green' ? '1' : key === 'purple' ? '2' : '主',0,0)
+    }
+    ctx.restore()
+  }
+}
+function draw() {
+  const t = +seek.value
+  const pair = replays[optimized ? occupied.value + '_' + maneuver.value : occupied.value]
+  $('clock').textContent = t.toFixed(1) + ' 秒'
+  pair.forEach((scene,i) => {
+    const speed = at(scene.purple,t)[3]
+    $('speed'+i).textContent = '紫车速度 ' + (speed*3.6).toFixed(1) + ' 公里/小时'
+    paint($('road'+i),scene,t)
+  })
+  if (optimized) {
+    const [, right] = pair
+    const green = at(right.green,t), purple = at(right.purple,t)
+    const rightSpeed = (purple[3]*3.6).toFixed(1)
+    const lane = green[1] > 5.1 ? '已进入紫车车道' : green[1] < 1.7 ? '已进入原主车车道' : '仍在中间车道'
+    $('reading').textContent = '右侧绿车' + lane + '，紫车时速 ' + rightSpeed + ' 公里。'
+  }
+  else if (t < 1.5) $('reading').textContent = '两边从同一位置出发。先看蓝色主车往中间车道切入。'
+  else if (occupied.value === '1') $('reading').textContent = '外侧已经有车。Nexus 组的绿车改走蓝车腾出的原车道，紫车前面没有插入绿车，但它仍出现明显减速，原因还需单独验证。'
+  else if (t < 2.5) $('reading').textContent = '左边绿车减速跟随蓝车。右边绿车开始向上方车道并线。'
+  else if (t < 5) $('reading').textContent = '右边绿车进入紫车的车道。左边绿车留在中间车道，紫车前方仍然畅通。'
+  else $('reading').textContent = '右边紫车在并线后的绿车后方降速。左边紫车沿原车道继续行驶。'
+}
+function stop() {
+  if (animation !== null) cancelAnimationFrame(animation)
+  animation = null
+  play.textContent = '从头播放'
+}
+play.onclick = () => {
+  if (animation !== null) return stop()
+  let start
+  function tick(now) {
+    if (start === undefined) start = now
+    seek.value = Math.min(8,(now - start) / 1500)
+    draw()
+    if (+seek.value < 8) animation = requestAnimationFrame(tick)
+    else stop()
+  }
+  animation = requestAnimationFrame(tick)
+  play.textContent = '暂停'
+}
+seek.oninput = () => { stop(); draw() }
+occupied.onchange = () => { stop(); seek.value = 4; draw() }
+maneuver.onchange = () => { stop(); seek.value = maneuver.value === '0' ? 8 : 4; draw() }
+for (const button of document.querySelectorAll('[data-time]')) {
+  button.onclick = () => { stop(); seek.value = button.dataset.time; draw() }
+}
+draw()
+</script>

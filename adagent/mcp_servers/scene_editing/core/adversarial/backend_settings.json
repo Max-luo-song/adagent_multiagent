@@ -1,0 +1,38 @@
+{
+ "defaults": {
+  "attack_max_turns": 6,
+  "defense_max_turns": 6,
+  "defense_max_edit_candidates": 5,
+  "defense_max_inspections": 3,
+  "defense_constructor_candidates": 24,
+  "defense_initial_foci_enabled": false,
+  "defense_initial_foci_candidates": 2,
+  "defense_preparation_timeout_seconds": 300
+ },
+ "vadv2": {
+  "python": "/opt/stack/adagent/environments/agent/.venv/bin/python",
+  "worldengine_root": "/opt/stack/WorldEngine",
+  "config_path": "/opt/stack/WorldEngine/projects/AlgEngine/configs/worldengine/e2e_vadv2_50pct.py",
+  "checkpoint_path": "/opt/stack/WorldEngine/data/alg_engine/ckpts/e2e_vadv2_50pct_ep8.pth",
+  "model_name": "attack_vadv2_50pct",
+  "num_history": 4,
+  "timeout_seconds": 600
+ },
+ "pdm": {
+  "python": "/opt/stack/adagent/environments/simengine/bin/python",
+  "worldengine": "/opt/stack/WorldEngine/projects/SimEngine",
+  "system_lib": "/opt/shared/system-libs/usr/lib/x86_64-linux-gnu",
+  "map_root": "/opt/stack/WorldEngine/data/raw/nuplan/dataset/maps",
+  "timeout_seconds": 300,
+  "cpu_threads": 1
+ },
+ "render": {
+  "enabled": false,
+  "python": "/opt/stack/adagent/environments/scene_render/bin/python",
+  "worldengine_dir": "/opt/stack/WorldEngine/projects/SimEngine",
+  "system_lib": "/opt/shared/system-libs/usr/lib/x86_64-linux-gnu",
+  "include_root": "/opt/shared/system-libs/usr/include",
+  "timeout_seconds": 1800,
+  "gsplat_extension": "/opt/stack/adagent/mcp_servers/scene_editing/runtime/case1_reliability_fix01/prebuilt-gsplat/gsplat_cuda.so"
+ }
+}

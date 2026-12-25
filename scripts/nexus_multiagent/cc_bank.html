@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五车交互实验室</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:#eff3f6;color:#172f40}
+main{max-width:1440px;padding:18px;margin:auto}
+h1{font-size:clamp(24px,3vw,36px);margin:0 0 10px}
+nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+button,select{font:inherit;cursor:pointer;border:1px solid #b4c4ca;padding:8px 10px;background:white;color:inherit;border-radius:7px;max-width:100%}
+button{background:#184969;color:white}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+article{border-radius:10px;background:white;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;font-weight:700}
+canvas{width:100%;display:block}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:center;font-size:clamp(12px,1.3vw,16px)}
+th,td{padding:6px 2px;border-bottom:1px solid #ecf0f4}
+#time{flex:1;min-width:130px}
+p,details{margin:10px 0;line-height:1.6}
+small{color:#385566}
+#hint{background:#e0edf7;padding:9px 12px;border-radius:8px}
+.chain{padding:10px 12px;background:#e4f4ed;color:#14503e;font-size:15px;font-weight:600}
+.chain:empty{display:none}
+@media(max-width:680px){.pair{grid-template-columns:1fr}main{padding:8px}nav{gap:5px}}
+</style>
+<main>
+<h1>五车交互实验室</h1>
+<nav aria-label="推荐回放">
+<button data-case="block_4">横车急停 · 四车排队</button>
+<button data-case="parallel_5">两排车同时遇到横车</button>
+<button data-case="opposing_4">双向车流</button>
+<button data-case="sweep_4">慢车横穿</button>
+<button data-case="pulse_4">减速后重新起步</button>
+</nav>
+<nav>
+<select id="filter" aria-label="筛选案例"><option value="all">全部案例</option><option value="ordered">多车先后响应 · Nexus 两分支无重叠且车心在路内</option><option value="hit">出现车框重叠</option></select>
+<select id="case" aria-label="切换场景"></select>
+<select id="mode" aria-label="选择对比"><option value="pair">IDM 与 Nexus</option><option value="nexus">Nexus 有无事件</option><option value="idm">IDM 有无事件</option></select>
+</nav>
+<p id="hint"></p>
+<div class="pair">
+<article><header><span id="title0"></span><small id="info0"></small></header><canvas id="road0" width="860" height="405"></canvas><div class="chain" id="chain0"></div><table id="table0"></table></article>
+<article><header><span id="title1"></span><small id="info1"></small></header><canvas id="road1" width="860" height="405"></canvas><div class="chain" id="chain1"></div><table id="table1"></table></article>
+</div>
+<footer><button id="play">播放</button><button id="start">回到起点</button><button id="event">首次响应</button><input aria-label="仿真时间" type="range" id="time" min="0" max="8" step=".01" value="0"><output id="clock"></output></footer>
+<details><summary>怎么看响应和风险</summary>
+<p>红车按脚本行驶。绿、蓝、紫、黄车由策略控制。响应指同一策略下与对照组相比，车速差连续两个采样点超过 0.5 米每秒，且方向一致。表中显示首个越过阈值的时间。两分支中任一分支首次接触之后的数据都不计入响应。</p>
+<p>车框按 50 毫秒插值检查，重叠超过 0.01 平方米记为接触。车心离所有道路中心线都超过 1.8 米记为出界。接触后的画面只供排查。这里使用合成道路和策略级测试，响应先后不能单独证明车辆之间的因果关系。</p>
+</details>
+</main>
+<script>
+const data=__CASES__
+const $=id=>document.getElementById(id)
+const controls=['lead','rear','third','fourth']
+const colors=['#76e6a6','#68beff','#d7adff','#ffcf69']
+const names=['绿','蓝','紫','黄']
+const descriptions={
+ block:'红车在路口急停，挡住车流。对照组红车直接通过。看绿车如何处理障碍，后面三辆车何时响应。',
+ opposing:'红车横穿双向车流。绿蓝两车向右，紫黄两车向左。对照组红车在路口前停车。',
+ diagonal:'红车从斜向道路驶入，另外四辆车沿主路向右行驶。对照组红车停车等候。',
+ parallel:'红车穿过两排同向车流。看两排车的响应先后。对照组红车在路口前停车。',
+ pulse:'红车突然刹车，短暂低速后重新加速。对照组红车匀速。看后方四辆车的减速与恢复。',
+ sweep:'红车低速横穿两条车道，占用路口更久。对照组红车停在路口外。'
+}
+const select=$('case'), time=$('time'), mode=$('mode')
+const guarded=Boolean(Object.values(data)[0].original)
+const labels={idm:'普通 IDM',nexus:guarded?'Nexus + 直行约束':'Nexus 联合规划',original:'原 Nexus 控制器',cv:'匀速外推 + 相同约束'}
+if(guarded){
+ mode.add(new Option('优化前后','original'))
+ mode.add(new Option('匀速外推与 Nexus','cv'))
+ mode.value='original'
+}
+let raf=null
+function stop(){
+ if(raf!==null)cancelAnimationFrame(raf)
+ raf=null
+ $('play').textContent='播放'
+}
+function filter(){
+ stop()
+ select.replaceChildren()
+ for(const [key,d] of Object.entries(data)){
+   const choice=$('filter').value
+   if(choice==='ordered'&&!(d.nexus.clear&&d.nexus.ordered))continue
+   if(choice==='hit'&&![...d.nexus.stats,...d.idm.stats,...(d.original?.stats||[]),...(d.cv?.stats||[])].some(s=>s.first_contact_s!==null))continue
+   select.add(new Option(d.title+' · '+'ABCDEF'[d.layout]+' · Nexus 响应 '+Object.keys(d.nexus.effects).length+' 辆',key))
+ }
+ if(!select.options.length){$('filter').value='all';return filter()}
+ reset()
+}
+function reset(){stop();time.value=0;draw()}
+function describeChain(limits){
+ if(!limits)return ''
+ const label=k=>k==='ego'?'红车':names[controls.indexOf(k)]+'车'
+ const leaves=controls.filter(k=>limits[k]!=='cruise'&&!Object.values(limits).includes(k))
+ const chains=leaves.map(k=>{
+  const sequence=[k]
+  while(limits[k]&&limits[k]!=='cruise'&&!sequence.includes(limits[k])){
+   k=limits[k]
+   sequence.unshift(k)
+  }
+  return sequence.map(label).join(' → ')
+ })
+ return chains.length?'跟车规则限速　'+chains.join('　/　'):'四辆车均按巡航目标行驶'
+}
+function draw(){
+ const key=select.value,d=data[key],kind=key.split('_')[0]
+ const t=+time.value,i=Math.min(15,Math.floor(2*t)),u=2*t-i
+ $('clock').textContent=t.toFixed(2)+' 秒'
+ $('hint').textContent=descriptions[kind]
+ const pairs=mode.value==='pair'?[['idm',1],['nexus',1]]:
+   ['cv','original'].includes(mode.value)?[[mode.value,1],['nexus',1]]:[[mode.value,0],[mode.value,1]]
+ if(guarded)$('hint').textContent+='　限速来源显示当前约束速度的车辆，巡航表示没有其他车触发限速。'
+ const onsets=pairs.flatMap(([policy,e])=>e?Object.values(d[policy].effects).map(a=>a.onset):[])
+ $('event').disabled=!onsets.length
+ $('event').onclick=()=>{stop();time.value=Math.min(...onsets);draw()}
+ const points=pairs.flatMap(([p,e])=>{
+   const fs=d[p].frames[e]
+   return Object.keys(fs[i]).map(k=>[0,1].map(j=>fs[i][k][j]*(1-u)+fs[i+1][k][j]*u))
+ })
+ if(kind!=='pulse')points.push([0,0])
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+ const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys)
+ const scale=Math.min(12,850/(xmax-xmin+14),400/(ymax-ymin+12))
+ const X=x=>430+scale*(x-(xmin+xmax)/2),Y=y=>202-scale*(y-(ymin+ymax)/2)
+ pairs.forEach(([policy,event],panel)=>{
+  const group=d[policy],frames=group.frames[event],stats=group.stats[event]
+  const ctx=$('road'+panel).getContext('2d')
+  $('chain'+panel).textContent=describeChain(group.limits?.[event][i])
+  $('title'+panel).textContent=labels[policy]+(event?' · 事件':' · 对照')
+  $('info'+panel).textContent=(stats.first_contact_s===null?'最小间距 '+stats.min_gap_m.toFixed(2)+' 米':stats.first_contact_s+' 秒车框重叠')+(stats.center_outside_lane_frames?' · 车心出界':'')
+  ctx.fillStyle='#172e38';ctx.fillRect(0,0,860,405)
+  for(const [a,b] of d.roads){
+   ctx.strokeStyle='#435a65';ctx.lineWidth=3.6*scale-1;ctx.beginPath();ctx.moveTo(X(a[0]),Y(a[1]));ctx.lineTo(X(b[0]),Y(b[1]));ctx.stroke()
+  }
+  let table='<tr><th>背景车</th><th>时速 km/h</th><th>首次响应</th>'+(guarded?'<th>限速来源</th>':'')+'</tr>'
+  for(const [j,k] of [...controls,'ego'].entries()){
+   const a=frames[i][k],b=frames[i+1][k]
+   const p=a.map((v,n)=>v+u*(b[n]-v))
+   p[2]=a[2]+u*Math.atan2(Math.sin(b[2]-a[2]),Math.cos(b[2]-a[2]))
+   const color=colors[j]||'#ff796f'
+   const effect=group.effects[k]
+   ctx.save()
+   ctx.translate(X(p[0]),Y(p[1]));ctx.rotate(-p[2])
+   ctx.fillStyle=color;ctx.fillRect(-p[5]*scale/2,-p[6]*scale/2,p[5]*scale,p[6]*scale)
+   ctx.fillStyle='#122631';ctx.fillRect(5,-5,5,10);ctx.restore()
+   if(j<4){
+    const active=effect&&t>=effect.onset&&event
+    const change=event&&effect?(effect.delta_mps<0?'较慢':'较快')+' '+effect.onset.toFixed(1)+' 秒':'—'
+    const source=group.limits?.[event][i][k]
+    const reason=source==='ego'?'红车':source==='cruise'?'巡航':source?names[controls.indexOf(source)]+'车':'—'
+    table+='<tr style="background:'+(active?color+'55':'white')+'"><td>'+names[j]+'车</td><td>'+(3.6*Math.hypot(p[3],p[4])).toFixed(1)+'</td><td>'+change+'</td>'+(guarded?'<td>'+reason+'</td>':'')+'</tr>'
+   }
+  }
+  $('table'+panel).innerHTML=table
+ })
+}
+$('play').onclick=()=>{
+ if(raf!==null)return stop()
+ if(+time.value>=8)time.value=0
+ const offset=+time.value
+ let start
+ function tick(now){
+  if(start===undefined)start=now
+  time.value=Math.min(8,offset+(now-start)/1600)
+  draw()
+  if(+time.value<8)raf=requestAnimationFrame(tick)
+  else stop()
+ }
+ $('play').textContent='暂停'
+ raf=requestAnimationFrame(tick)
+}
+$('start').onclick=reset
+time.oninput=()=>{stop();draw()}
+$('filter').onchange=filter
+select.onchange=reset
+mode.onchange=()=>{stop();draw()}
+filter()
+select.value=guarded?'block_4':'opposing_4'
+reset()
+if(guarded){time.value=3;draw()}
+for(const button of document.querySelectorAll('[data-case]')){
+ button.onclick=()=>{
+  $('filter').value='all'
+  filter()
+  select.value=button.dataset.case
+  mode.value=guarded?'original':'pair'
+  reset()
+  $('play').onclick()
+ }
+}
+</script>
+</html>

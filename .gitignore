@@ -60,3 +60,19 @@ login-codex.sh*
 /Omniscenegraph/
 /scripts/pipeline/*3dgs*
 /scripts/pipeline/*gaussian*
+
+# Local simulation, memory, credentials and event catalogs
+/adagent/logs/
+/adagent/memory/store/
+/adagent/mcp_servers/*/runtime/
+/adagent/environments/*/*
+!/adagent/environments/*/requirements.txt
+/adagent/configs/*.local.json
+/multiagent/
+**/navsim_splits/
+*.pkl
+*.pickle
+*.jsonl
+*.jpg
+*.png
+*.bin

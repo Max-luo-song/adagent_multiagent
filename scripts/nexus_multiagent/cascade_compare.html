@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>绿车没变道，蓝车为何减速？</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f3f6f8; color: #122632; font: 16px system-ui, sans-serif }
+  main { max-width: 1200px; padding: 24px 18px; margin: auto }
+  h1 { margin: 0 0 8px; font-size: clamp(26px,4vw,38px) }
+  p { margin: 6px 0 16px; line-height: 1.55 }
+  .controls, .tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0 }
+  button { border: 1px solid #b7c8d0; background: white; color: inherit; border-radius: 8px; padding: 9px 13px; font: inherit; cursor: pointer }
+  button[aria-pressed="true"], #play { background: #163c58; border-color: #163c58; color: white }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+  article { background: white; border: 1px solid #d8e3e9; border-radius: 10px; overflow: hidden }
+  article header { padding: 10px 12px 8px }
+  h2 { margin: 0 0 4px; font-size: clamp(16px,2.3vw,22px) }
+  .state { color: #17658c; font-size: clamp(13px,1.7vw,16px); font-variant-numeric: tabular-nums }
+  canvas { width: 100%; display: block }
+  .legend { margin: 10px 0; display: flex; gap: 14px; flex-wrap: wrap }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px }
+  #time { flex: 1; min-width: 115px }
+  .result { padding: 12px 16px; background: #e4f3ff; border-left: 5px solid #2587c1; border-radius: 6px }
+  #difference { font-size: 22px; font-weight: 750 }
+  #event { margin: 5px 0 0 }
+  footer { margin-top: 14px; color: #425664; font-size: 14px }
+</style>
+<main>
+<h1>绿车没变道，蓝车为何减速？</h1>
+<p>绿车全程留在原车道，蓝车前方畅通。这个案例用来检查 V8 为什么会让邻道蓝车减速。</p>
+<div class="tabs" aria-label="选择对比">
+  <button data-key="direct" aria-pressed="true">看蓝车多余的减速</button>
+  <button data-key="relay" aria-pressed="false">只改变绿车</button>
+  <button data-key="idm" aria-pressed="false">看普通 IDM</button>
+</div>
+<p id="explanation"></p>
+<div class="panels">
+  <article><header><h2 id="title0"></h2><div class="state" id="speed0"></div></header><canvas id="road0" width="620" height="184" aria-label="左侧车辆位置"></canvas></article>
+  <article><header><h2 id="title1"></h2><div class="state" id="speed1"></div></header><canvas id="road1" width="620" height="184" aria-label="右侧车辆位置"></canvas></article>
+</div>
+<div class="legend"><span><i class="dot" style="background:#fa786d"></i>红车 · 前车</span><span><i class="dot" style="background:#77dc94"></i>绿车 · 同车道</span><span><i class="dot" style="background:#60c5ff"></i>蓝车 · 邻车道</span></div>
+<div class="controls">
+  <button id="play">从头播放</button>
+  <label for="time">仿真时间</label>
+  <input id="time" type="range" min="0" max="6" value="6" step=".01">
+  <output id="clock" for="time"></output>
+</div>
+<div class="result"><div id="difference"></div><p id="event"></p></div>
+<footer>两侧车辆都朝右走，使用同一比例和镜头。灰线表示车道边界。数据来自 3921 地图上的三车受控实验。</footer>
+</main>
+<script>
+const data = __REPLAY_DATA__
+const $ = id => document.getElementById(id)
+const slider = $('time')
+const play = $('play')
+const tabs = [...document.querySelectorAll('[data-key]')]
+const colors = ['#fa786d', '#77dc94', '#60c5ff']
+const copy = {
+  direct: ['左 · 红车匀速', '右 · 红车刹车', '对比蓝车。这两场实验只改变红车的驾驶动作，绿车和蓝车都由 V8 控制。'],
+  relay: ['左 · 绿车照常行驶', '右 · 绿车复现减速', '两边红车都匀速。右边只换成刚才减速组的绿车轨迹，观察蓝车还会不会减速。'],
+  idm: ['左 · 红车匀速', '右 · 红车刹车', '换成直道 IDM 后，同车道的绿车响应了红车。对比两边邻道蓝车的位置。']
+}
+let mode = 'direct'
+let started = null
+const scale = 6.2
+function at(track, t) {
+  const i = Math.min(11, Math.floor(t * 2))
+  const f = t * 2 - i
+  return track[i].map((v, j) => v + f * (track[i + 1][j] - v))
+}
+function drawRoad(canvas, cars) {
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#233845'
+  ctx.fillRect(0, 0, 620, 184)
+  for (const y of [42, 89, 136]) {
+    ctx.strokeStyle = '#778d99'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(620, y)
+    ctx.stroke()
+  }
+  cars.forEach(([x, y, heading, , , length, width], i) => {
+    ctx.save()
+    ctx.translate(242 + scale * x, 136 - (y - 1.7) * 47 / 3.4)
+    ctx.rotate(-heading)
+    const w = length * scale, h = width * 47 / 3.4
+    ctx.fillStyle = colors[i]
+    ctx.strokeStyle = '#122632'
+    ctx.lineWidth = 2
+    ctx.fillRect(-w/2, -h/2, w, h)
+    ctx.strokeRect(-w/2, -h/2, w, h)
+    ctx.fillStyle = '#142632'
+    ctx.beginPath()
+    ctx.moveTo(w/2 - 6, 0)
+    ctx.lineTo(w/2 - 13, -5)
+    ctx.lineTo(w/2 - 13, 5)
+    ctx.fill()
+    ctx.restore()
+  })
+}
+function draw() {
+  const t = Number(slider.value)
+  const cars = data[mode].map(panel => panel.map(track => at(track, t)))
+  $('clock').textContent = t.toFixed(1) + ' 秒'
+  cars.forEach((panel, i) => {
+    $('title' + i).textContent = copy[mode][i]
+    $('speed' + i).textContent = '蓝车时速 ' + (panel[2][3] * 3.6).toFixed(1) + ' 公里/小时'
+    drawRoad($('road' + i), panel)
+  })
+  $('explanation').textContent = copy[mode][2]
+  const gap = cars[0][2][0] - cars[1][2][0]
+  $('difference').textContent = Math.abs(gap) < .05 ? '两边蓝车走得一样远' :
+    '右边蓝车' + (gap >= 0 ? '少走 ' : '多走 ') + Math.abs(gap).toFixed(1) + ' 米'
+  const [green, blue, relay] = data.times
+  $('event').textContent = mode === 'direct' ?
+    (t < green ? '看右侧红车和绿车。' : t < blue ? '绿车随前车减速，仍留在原车道。' : '邻道蓝车在 2.5 秒时已明显落后于对照，此时它的车道仍然畅通。') :
+    mode === 'relay' ?
+    (t < relay ? '现在红车保持匀速。观察右边蓝车。' : '只重放绿车的同车道减速，蓝车仍减速，到 3.5 秒时已明显落后于对照。') :
+    '直道 IDM 的蓝车继续行驶，两边走得同样远，符合本案的可见路况。'
+}
+function stop() {
+  started = null
+  play.textContent = '从头播放'
+}
+function tick(now) {
+  if (started === null) return
+  if (started === 0) started = now
+  slider.value = Math.min(6, (now - started) / 2000)
+  draw()
+  if (+slider.value < 6) requestAnimationFrame(tick)
+  else stop()
+}
+play.onclick = () => {
+  if (started !== null) return stop()
+  slider.value = 0
+  draw()
+  started = 0
+  play.textContent = '暂停'
+  requestAnimationFrame(tick)
+}
+slider.oninput = () => { stop(); draw() }
+for (const button of tabs) {
+  button.onclick = () => {
+    stop()
+    mode = button.dataset.key
+    for (const item of tabs) item.setAttribute('aria-pressed', item === button)
+    slider.value = 6
+    draw()
+  }
+}
+draw()
+</script>

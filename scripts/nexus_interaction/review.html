@@ -1,0 +1,64 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus · 交互几何复核</title>
+<style>
+body{max-width:1150px;margin:auto;padding:3vw;background:#f0f4f6;color:#163449;font:15px/1.6 system-ui}h1{font-size:27px;margin:0 0 18px}h2{font-size:20px;margin:0 0 14px}small{font:600 12px monospace;letter-spacing:.13em;color:#32737b}article{padding:22px;background:white;border-radius:12px;margin-bottom:18px;overflow:auto}
+table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap}th,td{border-bottom:1px solid #e3e9ee;padding:9px}th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}td:not(:first-child){font:15px monospace}
+nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}button,select{font:inherit;padding:6px 10px;border:1px solid #cbd6de;border-radius:6px;background:white}button{color:white;background:#14354c;cursor:pointer}
+section{display:grid;grid-template-columns:1.25fr 1fr;gap:22px}canvas{width:100%;border-radius:10px;background:#102335}
+input{flex:1;accent-color:#177375}aside{color:#496078;font-size:14px}strong{color:#06746f}b{display:block;margin:10px 0 2px}#detail{overflow-wrap:anywhere}#detail span{color:#61788d}#track{min-width:125px}@media(max-width:760px){section{display:block}article{padding:12px}}
+</style>
+<small>NEXUS / P0–P2 · 02</small><h1>采样消融与交互几何复核</h1>
+<article><h2>01　固定原始场景，独立开关平滑和裁剪</h2>
+<table><thead><tr><th>地图约束始终开启</th><th>平均行程</th><th>顺序明确</th><th>质量合格且有序</th><th>两车碰撞</th><th>涉及第三车</th><th>加速度超阈</th></tr></thead><tbody id="stats"></tbody></table>
+<aside>行程按初速超过 6 m/s 的 220 个完整观测车辆实例计算，日志均值为 74.17 米。其余列按 216 个候选 × 8 个种子计数，每列分母 1,728。各类问题可重叠。</aside></article>
+<article><h2>02　新增日志的双车事件</h2>
+<aside>下方只展示真实日志中两车先后完整通过候选区的事件，可对照几何复核结果。蓝色为 A，橙色为 B，黄色圆为候选区。灰色线为附近车道。未观测到的帧隐藏车辆。</aside>
+<nav><select id="split"><option value="">全部划分</option><option value="dev">开发组</option><option value="holdout">留出组</option></select>
+<select id="kind"><option value="">全部类型</option><option value="cross">交叉</option><option value="merge">汇入</option><option value="cutin">切入</option></select>
+<select id="filter"><option value="accepted">交互证据较强</option><option value="dual">共道通过</option><option value="rejected">未通过复核</option><option value="">全部明确顺序</option></select>
+<button id="prev">上一条</button><select id="event"></select><button id="next">下一条</button></nav>
+<section><div><canvas width="800" height="800" id="scene"></canvas>
+<footer><button id="play">播放</button><input type="range" min="0" max="20" value="4" id="track"><strong id="time"></strong><select id="zoom"><option>80</option><option>40</option><option>160</option></select>米</footer></div>
+<div id="detail"></div></section>
+<aside>双向可达仅检验前后两种顺序的纵向时间余量，不包含信号、其他车辆或横向动力学。加速度方案是可达性计算示例，画面只回放日志。</aside></article>
+<script>
+const cases=/*CASES*/,stats=/*STATS*/, $=s=>document.getElementById(s)
+const modes=['default','map_sma','map_clip','map'],names=['平滑 + 裁剪','仅平滑','仅裁剪','均关闭']
+$('stats').innerHTML=modes.map((m,j)=>{let r=stats.modes[m].all;return '<tr>'+[names[j],stats.travel[j+1].toFixed(2)+' m',r.orders,r.clean,r.pair,r.third,r.hard].map(x=>'<td>'+x+'</td>').join('')+'</tr>'}).join('')
+const kinds={cross:'交叉',merge:'汇入',cutin:'切入'},reason={supported:'几何支持',edge_contact:'车体擦边，中心未通过',angle:'航向不符',parallel:'下游仍分离',no_convergence:'未观测到足够的横向收敛',overlap:'车体重叠',no_crossing:'局部路径未交叉',short_track:'通过前后轨迹不足',shared_origin:'上游已共道'}
+const sel=$('event'),ctx=$('scene').getContext('2d')
+function update(){
+sel.length=0
+for(let c of cases){
+let f=$('filter').value,a=c.status==='supported'
+if($('kind').value&&c.kind!=$('kind').value||$('split').value&&c.split!=$('split').value||f==='dual'&&c.semantic!=='shared'||f==='accepted'&&(!a||c.semantic==='shared')||f==='rejected'&&a)continue
+sel.add(new Option('#'+c.eid+' · '+kinds[c.kind],c.eid))}
+draw()}
+function draw(){
+let c=cases.find(c=>String(c.eid)===sel.value),t=+$('track').value,s=800/(+$('zoom').value)
+ctx.setTransform(s,0,0,-s,400,400);ctx.clearRect(-300,-300,600,600)
+$('time').textContent=((t-4)*.5).toFixed(1)+' s'
+if(!c){$('detail').textContent='无匹配事件';return}
+function path(v,color,w){ctx.beginPath();let pen=false;for(let p of v){if(!p){pen=false;continue}if(pen)ctx.lineTo(...p.slice(0,2));else ctx.moveTo(...p.slice(0,2));pen=true}ctx.strokeStyle=color;ctx.lineWidth=w/s;ctx.stroke()}
+for(let l of c.lanes)path(l,'#35536a',2)
+ctx.beginPath();ctx.arc(0,0,1.6,0,2*Math.PI);ctx.fillStyle='#ffe387';ctx.fill()
+c.tracks.forEach((v,i)=>{
+let col=i?'#ff9662':'#39d5eb'
+path(v,col+'70',4);path(v.slice(0,t+1),col,6)
+if(!v[t])return
+let [x,y,h]=v[t],[l,w]=c.sizes[i]
+ctx.save();ctx.translate(x,y);ctx.rotate(h);ctx.fillStyle=col;ctx.fillRect(-l/2,-w/2,l,w);ctx.fillStyle='white';ctx.fillRect(.27*l,-.4*w,.11*l,.8*w);ctx.restore()})
+let html='<span>'+sel.length+' 条 · '+c.city+' · '+(c.split==='dev'?'开发':'留出')+' · 场景 '+c.uid+'</span><h2>'+kinds[c.kind]+'候选　'+(c.label==='A_FIRST'?'A → B':'B → A')+'</h2>'
+html+='<strong>'+(c.semantic==='shared'?'共道通过，汇入证据不足':reason[c.status]||c.status)+'</strong>'+(c.slow?' · 低速补充':'')+'<b>占用时间</b>'+c.times.map((v,i)=>'AB'[i]+'　'+v.join(' – ')+' 秒').join('<br>')
+html+='<b>车体中心距候选点的最小距离</b>'+c.center_error.join(' / ')+' 米'
+if(c.gap_at!=null)html+='<b>上游、区域中心、下游横向间隔</b>'+[c.gap_before,c.gap_at,c.gap_after].map(x=>x??'缺失').join(' / ')+' 米'
+html+='<b>纵向可达性</b>'+c.witness.map((v,i)=>(i?'B 先':'A 先')+'　'+(v?'先后车辆加速度 '+v[0][0]+'、'+v[1][0]+' m/s²':'未找到方案')).join('<br>')
+$('detail').innerHTML=html
+}
+for(let id of ['kind','split','filter'])$(id).onchange=update
+for(let id of ['event','track','zoom'])$(id).oninput=draw
+for(let [id,j] of [['prev',-1],['next',1]])$(id).onclick=()=>{if(sel.length)sel.selectedIndex=(sel.selectedIndex+j+sel.length)%sel.length;draw()}
+let timer
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='播放'}else{$('play').textContent='暂停';timer=setInterval(()=>{$('track').value=(+$('track').value+1)%21;draw()},500)}}
+update()
+</script></html>

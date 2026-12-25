@@ -1,0 +1,64 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus · 交互事件回放</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f7;color:#16283b;margin:auto;padding:3vw;max-width:1580px;font:15px/1.6 system-ui}
+h1{font-size:26px;margin:4px 0}small{font:600 12px monospace;letter-spacing:.13em;color:#49687c}
+nav,section,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}
+select,button{font:inherit;border:1px solid #cad6df;background:white;border-radius:7px;padding:6px 12px;max-width:100%}button{background:#16354b;color:white;cursor:pointer}
+article{flex:1;min-width:280px;border-radius:14px;overflow:hidden;background:white;box-shadow:0 3px 12px #1231}
+h2{font-size:17px;margin:12px 16px}canvas{display:block;width:100%;background:#102335}
+p{margin:12px 16px;min-height:54px}#slider{flex:1;min-width:150px}b{color:#067e90}i{color:#bd5f18;font-style:normal;font-weight:bold}
+#info{font-size:14px}[hidden]{display:none}aside{color:#496174;font-size:14px}input{accent-color:#117786}
+</style>
+<small>NEXUS / NUPLAN · P0–P2</small><h1>双车交互事件回放</h1>
+<nav><select id="kind"><option value="">全部候选类型</option><option value="cross">交叉</option><option value="merge">汇入</option><option value="cutin">切入</option></select>
+<select id="filter"><option value="">全部真实标签</option><option value="ordered">顺序明确</option><option value="support">中心通过且航向相符</option><option value="UNKNOWN">待判定</option><option value="INDEPENDENT">绕开区域</option></select>
+<button id="prev">上一条</button><select id="event"></select><button id="next">下一条</button><select id="seed"></select></nav>
+<div id="info"></div><section id="panels"></section>
+<footer><button id="play">播放</button><input type="range" id="slider" min="0" max="16" step="1" value="4"><strong id="time"></strong><label>视野 <select id="zoom"><option>100</option><option>50</option><option>160</option><option>240</option></select> 米</label></footer>
+<aside><b>● A 车</b>　<i>● B 车</i>　箭头表示先后顺序。黄色圆为固定候选区域，亮线为候选车道，三幅图共用尺度与时间。仅画目标车辆，第三车碰撞由全场轨迹计算。真实记录缺帧时隐藏车体。<br>候选类型代表历史推断的可能关系。通过区域不能直接证明有主动让行、切入或争抢。仅地图组同时移除平滑与裁剪。所有采样均未指定通行顺序。</aside>
+<script>
+const cards=/*DATA*/, $=s=>document.getElementById(s), sel=$('event'), names={cross:'交叉',merge:'汇入',cutin:'切入'}, labels={A_FIRST:'A 先通过',B_FIRST:'B 先通过',UNKNOWN:'待判定',INDEPENDENT:'绕开区域'}
+const panels=['真实日志','默认约束','仅地图约束'].map(name=>{
+let el=document.createElement('article');el.innerHTML='<h2>'+name+'</h2><canvas width="720" height="720"></canvas><p></p>';$('panels').append(el);return el})
+for(let i=0;i<8;i++)$('seed').add(new Option('种子 '+i,i))
+function list(){
+sel.length=0
+for(let c of cards){
+let f=$('filter').value
+if($('kind').value&&c.kind!=$('kind').value)continue
+if(f&&!(f=='ordered'?c.gt.reason=='ordered':f=='support'?c.gt.support:c.gt.label==f))continue
+sel.add(new Option('#'+c.eid+' · '+names[c.kind]+' · '+labels[c.gt.label],c.eid))}
+draw()}
+function draw(){
+let c=cards[sel.value],t=+$('slider').value,k=+$('seed').value
+$('time').textContent=(t*.5).toFixed(1)+' / 8 s'
+$('panels').hidden=!c
+if(!c){$('info').textContent='没有匹配的事件';return}
+$('info').textContent=c.city+' · '+c.split+' · 场景 '+c.uid+' · A '+c.ids[0]+' / B '+c.ids[1]+' · '+sel.length+' 个候选'
+let scale=720/(+$('zoom').value)
+panels.forEach((el,n)=>{
+let r=n?c.runs[n-1][k]:c.gt, v=n?r.tracks:c.truth
+let ctx=el.querySelector('canvas').getContext('2d')
+ctx.setTransform(scale,0,0,-scale,360,360);ctx.clearRect(-500,-500,1000,1000)
+function line(path,color,w){
+ctx.beginPath();let pen=false;for(let p of path){if(!p){pen=false;continue}if(pen)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);pen=true}
+ctx.strokeStyle=color;ctx.lineWidth=w/scale;ctx.stroke()}
+for(let [id,path] of c.lanes)line(path,c.routes.flat().includes(id)?'#8194a4':'#2e475b',2)
+ctx.beginPath();ctx.arc(0,0,1.6,0,2*Math.PI);ctx.fillStyle='#ffdf60';ctx.fill()
+v.forEach((track,i)=>{
+let color=i?'#ff9760':'#35d6e9'
+line(track,color+'77',4);line(track.slice(0,t+1),color,5)
+let p=track[t];if(!p)return
+let [l,w]=c.size[i];ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(p[2]);ctx.fillStyle=color;ctx.fillRect(-l/2,-w/2,l,w);ctx.fillStyle='#fff';ctx.fillRect(l*.27,-w*.42,l*.1,w*.84);ctx.restore()})
+let times=r.times.map((a,i)=>'AB'[i]+' '+(a?a[0]+'s':'—')).join(' / ')
+let graph=r.label=='A_FIRST'?'A → B':r.label=='B_FIRST'?'B → A':r.label=='UNKNOWN'?'A ? B':'A · B'
+let flags=n?[r.collision?'两车碰撞':'',r.third?'涉及第三车碰撞':'',r.accel>8?'加速度超阈':'',r.centerline>4?'远离中心线':''].filter(Boolean).join(' · '):r.reason
+el.querySelector('p').innerHTML='<strong>'+graph+'　'+labels[r.label]+'</strong>　'+times+'<br>'+(flags||'通过质量筛查')})}
+for(let id of ['kind','filter'])$(id).onchange=list
+for(let id of ['seed','event','slider','zoom'])$(id).oninput=draw
+for(let [id,j] of [['prev',-1],['next',1]])$(id).onclick=()=>{if(sel.length)sel.selectedIndex=(sel.selectedIndex+j+sel.length)%sel.length;draw()}
+let timer
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='播放'}else{$('play').textContent='暂停';timer=setInterval(()=>{$('slider').value=(+$('slider').value+1)%17;draw()},500)}}
+list();sel.value='12';draw()
+</script></html>

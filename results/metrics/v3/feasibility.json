@@ -1,0 +1,64 @@
+{
+  "all": {
+    "n": 20,
+    "dual": 17,
+    "clear": 13,
+    "clear_trips": 10,
+    "labels": {
+      "B_FIRST": 8,
+      "A_FIRST": 5
+    },
+    "clear_ids": [
+      5,
+      7,
+      9,
+      12,
+      16,
+      35,
+      39,
+      43,
+      44,
+      48,
+      49,
+      50,
+      51
+    ]
+  },
+  "dev": {
+    "n": 9,
+    "dual": 8,
+    "clear": 5,
+    "clear_trips": 5,
+    "labels": {
+      "B_FIRST": 3,
+      "A_FIRST": 2
+    },
+    "clear_ids": [
+      16,
+      35,
+      39,
+      43,
+      48
+    ]
+  },
+  "holdout": {
+    "n": 11,
+    "dual": 9,
+    "clear": 8,
+    "clear_trips": 5,
+    "labels": {
+      "B_FIRST": 5,
+      "A_FIRST": 3
+    },
+    "clear_ids": [
+      5,
+      7,
+      9,
+      12,
+      44,
+      49,
+      50,
+      51
+    ]
+  }
+}

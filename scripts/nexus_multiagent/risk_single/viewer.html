@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus · 切入与避险空间</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#122d36;font:15px/1.6 system-ui,sans-serif}main{width:min(1120px,96vw);margin:24px auto}h1{font-size:clamp(24px,4vw,34px);margin:6px 0}header{color:#14796c;letter-spacing:2px;font-weight:700}section,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{margin:12px 0}section{align-items:stretch}article{min-width:320px;flex:1;padding:16px;border-radius:16px;background:white;border:1px solid #d6dfdc}h3{margin:0 0 12px}strong{float:right;color:#117269}canvas{display:block;width:100%;border-radius:10px}button,select{font:inherit;padding:6px 10px;background:white;border:1px solid #bacac7;border-radius:7px;color:inherit;cursor:pointer}button:hover{border-color:#117269}#play,#demo{background:#11695e;color:white}input{accent-color:#11695e;flex:1;min-width:90px}small,p{color:#46606a}#msg{background:#e1efec;border-left:4px solid #138575;padding:12px}i{display:inline-block;font:600 13px monospace;padding:6px 5px;margin:2px;border-radius:4px;background:#eef0ef;color:#839195}i.ok{background:#d3f4e6;color:#10634e}i.lost{background:#ffdfca;color:#af390e}i.focus{outline:2px solid #284859}output{font-variant-numeric:tabular-nums}article p{margin:8px 0}#stats{font-weight:600}label{display:flex;align-items:center;gap:6px}
+</style>
+<main><header>NEXUS　/　独立实验 01</header><h1>同一次切入，右侧还留有空隙吗？</h1>
+<div id="stats"></div>
+<div class="bar"><button id="demo">典型案例</button><button id="same">无增益案例</button><button id="toggle">切换 A 行为</button><select id="pick" aria-label="案例"></select></div>
+<div id="msg"></div>
+<div class="bar"><b>行驶方向 →</b><span style="color:#b24512">A　前车</span><span style="color:#00776a">B　右后车</span><span style="color:#265abb">E　自车候选</span><label>预览动作<select id="probe"></select></label></div>
+<section><article><h3>自然基线 <strong id="n0"></strong></h3><canvas width="1080" height="378" id="c0"></canvas><p id="v0"></p><div id="s0"></div></article>
+<article><h3>风险增强 <strong id="n1"></strong></h3><canvas width="1080" height="378" id="c1"></canvas><p id="v1"></p><div id="s1"></div></article></section>
+<div class="bar"><button id="play">播放</button><button id="reset">回到起点</button><input type="range" id="time" min="0" max="80" value="65" aria-label="时间"><output id="clock"></output></div>
+<p>绿色为全程通过间距检查的候选，橙色为增强后失去的候选，灰色为原本不可用。M / L / R 表示保持车道、左变道、右变道，数字表示纵向减速度（m/s²）。可切换动作观察碰撞与避让。</p>
+<small>合成直道 · 4 秒开环推演 · 每 0.05 秒检查车框 · 预留 0.35 米。相对提速也可能表现为更少减速。蓝车展示假设动作，重叠表示该动作不可用。B 使用 Nexus 速度预测及纵向约束，增强仅改变 B 的速度。所有结果仅适用于这组离散动作。</small></main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id), cases=data.cases, keys=Object.keys(data.probes), stats=data.summary
+$('stats').textContent='切入组 '+stats.enhanced+' / '+stats.total+' 例减少可选动作　·　其中 '+stats.right_closed+' 例失去全部右变道候选　·　不切入组 0 / '+stats.total+' 例改变'
+cases.forEach((c,i)=>$('pick').add(new Option((c.event?'切入':'直行')+' · '+c.gap+' m · 种子 '+c.seed+' · 样本 '+(c.draw+1),i)))
+const label=k=>({M:'直行',L:'左变道',R:'右变道'}[k[0]]+(k[1]=='0'?'匀速':'减速 '+k[1]))
+keys.forEach(k=>$('probe').add(new Option(k+' '+label(k),k)))
+let current, timer
+function road(id,b,t){
+ const g=$(id).getContext('2d'), a=current.event?data.attack:data.control, e=data.probes[$('probe').value]
+ const x=v=>540+(v-t*.5)*22,y=v=>189-v*22
+ g.fillStyle='#142c38';g.fillRect(0,0,1080,378)
+ g.fillStyle='#304452';g.fillRect(0,y(5.4),1080,237.6)
+ for(let z of [-5.4,-1.8,1.8,5.4]){
+ g.strokeStyle='#bdcbcf';g.lineWidth=2;g.setLineDash(Math.abs(z)<2?[42,38]:[]);g.lineDashOffset=t*11
+ g.beginPath();g.moveTo(0,y(z));g.lineTo(1080,y(z));g.stroke()}
+ g.setLineDash([])
+ for(let [p,color,name] of [[a,'#ff9a66','A'],[b,'#54e3c8','B'],[e,'#86b8ff','E']]){
+ g.strokeStyle=color;g.lineWidth=4;g.globalAlpha=.7;g.beginPath();p.forEach(([u,v],i)=>i?g.lineTo(x(u),y(v)):g.moveTo(x(u),y(v)));g.stroke();g.globalAlpha=1
+ const [u,v,h]=p[t];g.save();g.translate(x(u),y(v));g.rotate(-h);g.globalAlpha=name=='E'?.72:1;g.fillStyle=color;g.fillRect(-51.7,-20.9,103.4,41.8)
+ g.globalAlpha=1;g.fillStyle='#142c38';g.fillRect(26,-16,10,32);g.font='bold 30px sans-serif';g.fillText(name,name=='B'?-39:-14,11);g.restore()}
+}
+function paint(){
+ let t=+$('time').value
+ $('clock').textContent=(t*.05).toFixed(2)+' / 4.00 s'
+ ;[current.base,current.chosen].forEach((o,i)=>{
+ road('c'+i,o.b,t)
+ $('n'+i).textContent=o.safe.length+' / 11 可用'
+ $('v'+i).textContent='B 速度 '+o.b[t][3].toFixed(2)+' m/s　·　'+($('probe').value)+' '+(o.safe.includes($('probe').value)?'全程可用':'未通过检查')
+ $('s'+i).innerHTML=keys.map(k=>'<i class="'+(o.safe.includes(k)?'ok':current.removed.includes(k)?'lost':'')+(k==$('probe').value?' focus':'')+'">'+k+'</i>').join('')
+ })}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function choose(i){
+ stop();$('pick').value=i;current=cases[i];$('probe').value=current.removed[0]||'R0'
+ $('msg').textContent=current.removed.length?'B 相比基线提速后失去 '+current.removed.map(label).join('、')+'。切换至 M2 可查看仍然可行的制动方案。':current.event?'未找到能进一步减少选择的合格方案，B 保持原计划。':'A 沿左车道直行，未触发风险增强。两组 B 的轨迹相同。'
+ $('time').value=60;paint()}
+$('pick').onchange=()=>choose(+$('pick').value)
+$('demo').onclick=()=>choose(data.example)
+const fallback=cases.findIndex(c=>c.reason=='no_gain')
+$('same').disabled=fallback<0
+$('same').onclick=()=>choose(fallback)
+$('toggle').onclick=()=>choose((+$('pick').value)^1)
+$('time').oninput=()=>{stop();paint()};$('probe').onchange=paint
+$('reset').onclick=()=>{stop();$('time').value=0;paint()}
+$('play').onclick=()=>{if(timer)return stop();if(+$('time').value>=60)$('time').value=0;$('play').textContent='暂停';timer=setInterval(()=>{$('time').value=+$('time').value+1;paint();if(+$('time').value==80)stop()},75)}
+choose(data.example)
+</script></html>

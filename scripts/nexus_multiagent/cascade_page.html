@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三车连锁响应实验</title>
+<style>
+*{box-sizing:border-box}body{max-width:1230px;margin:auto;padding:20px;background:#0c161e;color:#eef5fa;font:16px/1.55 system-ui,sans-serif}header,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:24px;margin:0 auto 0 0}button,select{font:inherit;background:#203546;color:inherit;padding:6px 12px;border:1px solid #547081;border-radius:7px;cursor:pointer}input{flex:1;min-width:120px;accent-color:#8bd39f}canvas{display:block;width:100%;margin:12px 0}p{margin:8px 0;color:#bbd1de}b{font-weight:600}.bar{padding:8px;background:#162534;border-radius:10px}#meter{font-variant-numeric:tabular-nums}#note{margin:12px 0}
+</style><header><h1>前车制动，后车会跟着调整吗？</h1><b style="color:#ff7967">A 前车</b><b style="color:#75df86">B 中间车</b><b style="color:#57c3ff">C 后车</b></header>
+<p>先对比第 1、2 行。再看第 3 行，红车照常行驶，绿车重放第 2 行的动作，观察蓝车是否跟着改变。虚框为各行对应的匀速对照。</p>
+<div class="bar"><select id="which"></select><button id="play">播放</button><button id="reset">重置</button><input id="time" type="range" min="0" max="6" step=".01" value="0"><span id="meter"></span></div>
+<div id="note"></div><canvas id="board" width="1400" height="806"></canvas>
+<p>用 3921 的道路地图构造三车受控实验。前车按脚本行驶，V8 每秒根据最新历史重算。车道虚线为示意，车辆按 0.5 秒采样插值。第 3 行的对照也重放绿车，采用第 1 行的轨迹。第 4 行是直道 IDM，使用其自身的匀速对照。</p>
+<p>响应时刻按相对对照的位置差首次超过 0.5 米计算。通过要求中间车先响应、后车随后响应、只替换中间车也能让后车响应，且四组 V8 轨迹没有车框重叠超过 0.01 平方米。该检验不能排除前车对后车的直接影响。</p>
+<script>
+const data=DATA_HERE, get=id=>document.getElementById(id), sel=get('which'), slider=get('time'), btn=get('play'),ctx=get('board').getContext('2d')
+let playing=false,last=0
+const palette=['#ff7967','#75df86','#57c3ff']
+for(const [id,r] of Object.entries(data)){let q=r.stats;sel.add(new Option('AB '+q.gap+' m · BC '+(id.startsWith('long_')?22:REAR_HERE)+' m · '+(q.offset?'邻道后车':'同道后车')+' · 种子 '+q.seed,id))}
+sel.value='DEFAULT_HERE'
+const X=v=>455+12.5*v,Y=v=>149-12.5*v
+function sample(a,t){let i=Math.min(11,Math.floor(2*t));return a[i].map((v,j)=>v+(a[i+1][j]-v)*(2*t-i))}
+function label(s,x,y,c='#eef5fa'){ctx.fillStyle=c;ctx.font='bold 21px system-ui';ctx.fillText(s,x,y)}
+function car(p,i,ghost){ctx.save();ctx.translate(X(p[0]),Y(p[1]));ctx.rotate(-p[2]);ctx.fillStyle=ctx.strokeStyle=palette[i];if(ghost){ctx.setLineDash([5,4]);ctx.lineWidth=2;ctx.strokeRect(-30,-12,60,24)}else{ctx.fillRect(-30,-12,60,24);label('ABC'[i],-7,8,'#07151d')}ctx.restore()}
+function draw(){
+let t=+slider.value,d=data[sel.value],s=d.stats
+get('meter').textContent=t.toFixed(2)+' / 6 秒'
+let stamp=x=>x==null?'未越阈值':x.toFixed(1)+' 秒'
+get('note').textContent='第 2 行　B 首次响应 '+stamp(s.B_sec)+'　→　C 首次响应 '+stamp(s.C_sec)+'　｜　第 3 行　C 首次响应 '+stamp(s.replay_sec)+'　｜　'+(s.pass_chain?'通过':'未通过')+(s.contacts.length?'，存在车框重叠':'')
+ctx.clearRect(0,0,1400,806)
+d.groups.forEach(([run,ctrl],j)=>{
+ctx.save();ctx.translate(0,j*202);ctx.fillStyle='#1b2c38';ctx.fillRect(0,0,1400,196)
+label(['1    V8   前车匀速','2    V8   前车制动','3    V8   前车匀速，只替换 B 的动作','4    IDM   前车制动'][j],20,31)
+label('C 纵向速度 '+sample(run[2],t)[3].toFixed(1)+' m/s',585,31,palette[2]);ctx.strokeStyle='#627785';ctx.setLineDash([24,24]);ctx.beginPath();for(let y of [-1.7,1.7,5.1,8.5]){ctx.moveTo(0,Y(y));ctx.lineTo(1400,Y(y))}ctx.stroke();ctx.setLineDash([])
+run.forEach((v,i)=>{let p=sample(v,t),q=sample(ctrl[i],t);ctx.beginPath();ctx.moveTo(X(v[0][0]),Y(v[0][1]));for(let k=1;k<=2*t;k++)ctx.lineTo(X(v[k][0]),Y(v[k][1]));ctx.lineTo(X(p[0]),Y(p[1]));ctx.strokeStyle=palette[i];ctx.lineWidth=3;ctx.stroke();if(j&&i){car(q,i,true);label('ABC'[i]+' 位置差 '+Math.hypot(p[0]-q[0],p[1]-q[1]).toFixed(2)+' 米',630+250*i,31,palette[i])}})
+run.forEach((v,i)=>car(sample(v,t),i,false));ctx.restore()})
+}
+function loop(now){if(!playing)return;if(last)slider.value=+slider.value+(now-last)/2000;last=now;draw();if(+slider.value>=6){stop();return}requestAnimationFrame(loop)}
+function stop(){playing=false;last=0;btn.textContent='播放'}
+btn.onclick=()=>{if(playing)return stop();if(+slider.value>=6)slider.value=0;playing=true;btn.textContent='暂停';requestAnimationFrame(loop)}
+get('reset').onclick=sel.onchange=()=>{stop();slider.value=0;draw()};slider.oninput=()=>{stop();draw()};draw()
+</script></html>

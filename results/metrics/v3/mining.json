@@ -1,0 +1,59 @@
+{
+  "all": {
+    "pairs": 54,
+    "logs": 28,
+    "selected_logs": 13,
+    "dual_logs": 0,
+    "labels": {
+      "B_FIRST": 11,
+      "A_FIRST": 9
+    },
+    "unique_times": 20,
+    "proposed": 38,
+    "previous": 25,
+    "oracle": 46,
+    "accepted": 20,
+    "dual": 0,
+    "first": 20,
+    "top10": 18,
+    "both_top": 0
+  },
+  "dev": {
+    "pairs": 35,
+    "logs": 16,
+    "selected_logs": 6,
+    "dual_logs": 0,
+    "labels": {
+      "B_FIRST": 5,
+      "A_FIRST": 4
+    },
+    "unique_times": 9,
+    "proposed": 23,
+    "previous": 16,
+    "oracle": 29,
+    "accepted": 9,
+    "dual": 0,
+    "first": 9,
+    "top10": 9,
+    "both_top": 0
+  },
+  "holdout": {
+    "pairs": 19,
+    "logs": 12,
+    "selected_logs": 7,
+    "dual_logs": 0,
+    "labels": {
+      "B_FIRST": 6,
+      "A_FIRST": 5
+    },
+    "unique_times": 11,
+    "proposed": 15,
+    "previous": 9,
+    "oracle": 17,
+    "accepted": 11,
+    "dual": 0,
+    "first": 11,
+    "top10": 9,
+    "both_top": 0
+  }
+}

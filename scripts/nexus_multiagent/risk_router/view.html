@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus 05 · 架构对照</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f4;color:#173642;font:15px/1.55 system-ui,sans-serif;margin:0}main{width:min(1180px,96vw);margin:18px auto}header{font-weight:bold;color:#157967;letter-spacing:2px}h1{font-size:clamp(20px,3vw,31px);margin:3px 0}nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}button,select{background:white;color:inherit;border-radius:7px;border:1px solid #b6c9c4;cursor:pointer;font:inherit;padding:5px 9px;max-width:100%}#play,#demo{background:#136859;color:white}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}article{background:white;border:1px solid #d7e0dc;border-radius:13px;padding:10px 14px}article:last-child{border:2px solid #138472}canvas{display:block;width:100%;border-radius:7px;margin:7px 0}strong{float:right;color:#117465}#msg{background:#dfefea;border-left:4px solid #178478;padding:7px 12px}input{accent-color:#137365;flex:1}small{color:#47606b}.warn{color:#b34d26}output{font-variant-numeric:tabular-nums}@media(max-width:760px){section{grid-template-columns:1fr}article{font-size:14px;padding:8px}}
+</style><main>
+<header>NEXUS　/　独立实验 05</header><h1>从减少轨迹到改变决策</h1>
+<details><summary>查看生成流程与评估口径</summary><p>五帧历史与地图 → Nexus 联合采样 → 预测自车选择 → 比较车对与时序 → 补偿速度跟踪误差 → 重新去噪 → 检查规划响应。</p>
+<p>默认和替代规划器分别对 96 份首轮预测作出响应。滚动模式另测每个布局第一份样本，四辆背景车每秒更新。右上角是首轮 287 条探针的通过数。颜色是几何余量检查结果，不能代表实际道路安全。</p></details>
+<nav><button id="demo">决策变化</button><button id="compare">规划器差异</button><button id="fail">低余量案例</button><select id="pick" aria-label="样本"></select><select id="mode" aria-label="响应策略"><option>默认规划器</option><option>替代规划器</option><option>滚动复测 · 12 例</option></select><select id="panel" aria-label="对照"><option>架构对照</option><option>排序与时序</option><option>双车消融</option></select></nav>
+<div id="msg"></div>
+<nav><b>行驶方向 →</b><span style="color:#205eb5">E 自车</span><span style="color:#b74915">A 切入车</span><span style="color:#077466">绿色为本组引导对象</span><span>灰色为未引导车辆</span><small>白框为当前时刻，细线为轨迹</small></nav>
+<section id="grid"></section>
+<nav><button id="play">播放</button><button id="reset">回到起点</button><input aria-label="时间" id="time" type="range" min="0" max="80"><output id="clock"></output></nav>
+<small>点击样本切换布局。绿色标记当前组引导对象。自车从第 1 秒开始每半秒重规划。负余量表示车框重叠，橙色表示间距低于 0.35 米。滚动模式仅显示四种已复测的架构，切换时定位到该布局第一份样本。</small></main>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id), rows=D.rows
+const groups=[['base','old','timed','cal'],['base','old','ranked','timed'],['base','one','two','cal']]
+const titles={base:'自然',old:'V4 候选计数',ranked:'响应排序',timed:'响应排序 + 时序',cal:'加入速度补偿',one:'只引导第一辆',two:'只引导第二辆'}
+const labels=groups[0]
+$('grid').innerHTML=labels.map((s,i)=>'<article><strong id="n'+i+'"></strong><b id="title'+i+'">'+s+'</b><canvas width="1260" height="298" id="c'+i+'"></canvas><div id="v'+i+'"></div></article>').join('')
+rows.forEach((r,i)=>$('pick').add(new Option('布局 '+(r.layout+1)+' · '+r.seed+' #'+(r.draw+1),i)))
+let r,timer
+const direction=e=>e.side>0?'向左变道':e.side<0?'向右变道':'保持车道'
+function paint(){
+ const t=+$('time').value,d=['default','alternate','rolling'][$('mode').selectedIndex]
+ const names=groups[$('panel').selectedIndex]
+ const a=r.runs[names[0]][d],b=r.runs[names[3]][d]
+ $('msg').textContent='布局 '+(r.layout+1)+'　｜　自然组'+direction(a)+'，'+titles[names[3]]+direction(b)+'。最小余量从 '+a.gap.toFixed(2)+' m 变为 '+b.gap.toFixed(2)+' m。'+(r.runs.old[d].gap<0?' V4 发生车框重叠。':'')
+ $('clock').textContent=(t*.05).toFixed(2)+' / 4.00 s'
+ names.forEach((key,i)=>{const o=r.runs[key]
+ const targets=o.ids
+ $('title'+i).textContent=titles[key]+' '+targets.join(' + ')
+ const e=o[d],g=$('c'+i).getContext('2d'),x=u=>755+(u-t*.5)*18,y=v=>149-v*18
+ $('n'+i).textContent=o.count+' / 287 可用'
+ $('v'+i).innerHTML=direction(e)+'　峰值减速 '+e.peak.toFixed(1)+' m/s²　<span class="'+(e.gap<.35?'warn':'')+'">最小余量（'+e.who+'） '+e.gap.toFixed(2)+' m</span>'
+ g.fillStyle='#142c38';g.fillRect(0,0,1260,298);g.fillStyle='#334958';g.fillRect(0,y(5.4),1260,194.4)
+ for(let z of [-5.4,-1.8,1.8,5.4]){
+ g.strokeStyle='#bdcbcf';g.lineWidth=2;g.setLineDash(Math.abs(z)<2?[42,38]:[]);g.lineDashOffset=t*9
+ g.beginPath();g.moveTo(0,y(z));g.lineTo(1260,y(z));g.stroke()}
+ g.setLineDash([])
+ const actors=(e.bg||o.bg).map((p,j)=>[p.map(u=>[u,[-3.6,3.6,-3.6,3.6][j],0]),targets.includes('BCDF'[j])?'#52ebbf':'#a8b9c1','BCDF'[j]])
+ actors.push([D.a,'#ff9659','A'],[e.ego,'#82baff','E'])
+ for(const [p,color,name] of actors){
+ g.strokeStyle=color;g.lineWidth=4;g.globalAlpha=.6;g.beginPath()
+ p.forEach(([u,v],j)=>j?g.lineTo(x(u),y(v)):g.moveTo(x(u),y(v)));g.stroke();g.globalAlpha=1}
+ for(const [p,color,name] of actors){
+ const [u,v,h]=p[t];g.save();g.translate(x(u),y(v));g.rotate(-h);g.fillStyle=color;g.fillRect(-42.3,-17.1,84.6,34.2)
+ g.strokeStyle='white';g.lineWidth=1.6;g.strokeRect(-42.3,-17.1,84.6,34.2)
+ g.fillStyle='#102735';g.fillRect(22,-13,9,26);g.font='bold 26px sans-serif';g.fillText(name,-12,9);g.restore()}
+ })}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function choose(i,d){stop();if(d===2){i-=i%8;$('panel').selectedIndex=0}
+ $('panel').disabled=d===2;r=rows[i];$('pick').value=i;$('mode').selectedIndex=d;$('time').value=60;paint()}
+$('pick').onchange=()=>choose(+$('pick').value,$('mode').selectedIndex)
+const best=fn=>rows.map(v=>fn(v.runs)).reduce((a,x,i,v)=>x>v[a]?i:a,0)
+$('demo').onclick=()=>{ $('panel').selectedIndex=0;choose(best(z=>{const a=z.base.default,b=z.old.default,c=z.cal.default;return 10*(c.gap>=.35&&a.gap>=.35)+5*(c.side!==a.side)+3*(a.side===b.side)+Math.abs(c.peak-a.peak)}),0)}
+$('compare').onclick=()=>{ $('panel').selectedIndex=0;choose(best(z=>Number(z.cal.alternate.side!==z.cal.default.side)),1)}
+$('fail').onclick=()=>{ $('panel').selectedIndex=0;choose(best(z=>-z.old.default.gap),0)}
+$('mode').onchange=()=>choose(rows.indexOf(r),$('mode').selectedIndex);$('panel').onchange=paint;$('time').oninput=()=>{stop();paint()}
+$('reset').onclick=()=>{stop();$('time').value=0;paint()}
+$('play').onclick=()=>{if(timer)return stop();if(+$('time').value>=61)$('time').value=0;$('play').textContent='暂停';timer=setInterval(()=>{$('time').value=+$('time').value+1;paint();if(+$('time').value>=80)stop()},75)}
+$('demo').onclick()
+</script></html>

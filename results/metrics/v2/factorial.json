@@ -1,0 +1,556 @@
+{
+  "travel": [
+    74.173,
+    31.816,
+    61.494,
+    30.397,
+    56.536
+  ],
+  "modes": {
+    "default": {
+      "all": {
+        "orders": 27,
+        "clean": 0,
+        "pair": 80,
+        "third": 532,
+        "hard": 1453,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 216,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "test": {
+        "orders": 7,
+        "clean": 0,
+        "pair": 20,
+        "third": 138,
+        "hard": 394,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 59,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "cross": {
+        "orders": 9,
+        "clean": 0,
+        "pair": 29,
+        "third": 292,
+        "hard": 564,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 94,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "merge": {
+        "orders": 8,
+        "clean": 0,
+        "pair": 24,
+        "third": 122,
+        "hard": 363,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 54,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "cutin": {
+        "orders": 10,
+        "clean": 0,
+        "pair": 27,
+        "third": 118,
+        "hard": 526,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 68,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      }
+    },
+    "map_sma": {
+      "all": {
+        "orders": 171,
+        "clean": 0,
+        "pair": 140,
+        "third": 751,
+        "hard": 1454,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 216,
+        "match8": 12,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "test": {
+        "orders": 70,
+        "clean": 0,
+        "pair": 57,
+        "third": 228,
+        "hard": 391,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 59,
+        "match8": 4,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "cross": {
+        "orders": 3,
+        "clean": 0,
+        "pair": 44,
+        "third": 357,
+        "hard": 561,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 94,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "merge": {
+        "orders": 64,
+        "clean": 0,
+        "pair": 45,
+        "third": 178,
+        "hard": 367,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 54,
+        "match8": 5,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "cutin": {
+        "orders": 104,
+        "clean": 0,
+        "pair": 51,
+        "third": 216,
+        "hard": 526,
+        "strict_clean": 0,
+        "hit8": 0,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 68,
+        "match8": 7,
+        "match8_clean": 0,
+        "strict_match8": 0
+      }
+    },
+    "map_clip": {
+      "all": {
+        "orders": 37,
+        "clean": 16,
+        "pair": 97,
+        "third": 555,
+        "hard": 515,
+        "strict_clean": 2,
+        "hit8": 7,
+        "dual8": 0,
+        "strict_hit8": 2,
+        "n": 216,
+        "match8": 4,
+        "match8_clean": 2,
+        "strict_match8": 0
+      },
+      "test": {
+        "orders": 3,
+        "clean": 1,
+        "pair": 23,
+        "third": 127,
+        "hard": 163,
+        "strict_clean": 1,
+        "hit8": 1,
+        "dual8": 0,
+        "strict_hit8": 1,
+        "n": 59,
+        "match8": 0,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "cross": {
+        "orders": 13,
+        "clean": 2,
+        "pair": 36,
+        "third": 301,
+        "hard": 152,
+        "strict_clean": 1,
+        "hit8": 2,
+        "dual8": 0,
+        "strict_hit8": 1,
+        "n": 94,
+        "match8": 1,
+        "match8_clean": 0,
+        "strict_match8": 0
+      },
+      "merge": {
+        "orders": 10,
+        "clean": 2,
+        "pair": 30,
+        "third": 139,
+        "hard": 138,
+        "strict_clean": 0,
+        "hit8": 2,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 54,
+        "match8": 2,
+        "match8_clean": 1,
+        "strict_match8": 0
+      },
+      "cutin": {
+        "orders": 14,
+        "clean": 12,
+        "pair": 31,
+        "third": 115,
+        "hard": 225,
+        "strict_clean": 1,
+        "hit8": 3,
+        "dual8": 0,
+        "strict_hit8": 1,
+        "n": 68,
+        "match8": 1,
+        "match8_clean": 1,
+        "strict_match8": 0
+      }
+    },
+    "map": {
+      "all": {
+        "orders": 144,
+        "clean": 45,
+        "pair": 125,
+        "third": 777,
+        "hard": 400,
+        "strict_clean": 21,
+        "hit8": 16,
+        "dual8": 0,
+        "strict_hit8": 7,
+        "n": 216,
+        "match8": 13,
+        "match8_clean": 8,
+        "strict_match8": 5
+      },
+      "test": {
+        "orders": 66,
+        "clean": 19,
+        "pair": 60,
+        "third": 214,
+        "hard": 135,
+        "strict_clean": 1,
+        "hit8": 6,
+        "dual8": 0,
+        "strict_hit8": 1,
+        "n": 59,
+        "match8": 3,
+        "match8_clean": 1,
+        "strict_match8": 0
+      },
+      "cross": {
+        "orders": 12,
+        "clean": 2,
+        "pair": 32,
+        "third": 371,
+        "hard": 116,
+        "strict_clean": 0,
+        "hit8": 1,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 94,
+        "match8": 3,
+        "match8_clean": 1,
+        "strict_match8": 0
+      },
+      "merge": {
+        "orders": 63,
+        "clean": 21,
+        "pair": 32,
+        "third": 179,
+        "hard": 90,
+        "strict_clean": 21,
+        "hit8": 7,
+        "dual8": 0,
+        "strict_hit8": 7,
+        "n": 54,
+        "match8": 6,
+        "match8_clean": 5,
+        "strict_match8": 5
+      },
+      "cutin": {
+        "orders": 69,
+        "clean": 22,
+        "pair": 61,
+        "third": 227,
+        "hard": 194,
+        "strict_clean": 0,
+        "hit8": 8,
+        "dual8": 0,
+        "strict_hit8": 0,
+        "n": 68,
+        "match8": 4,
+        "match8_clean": 2,
+        "strict_match8": 0
+      }
+    }
+  },
+  "effects": {
+    "remove_sma_with_clip": {
+      "orders": [
+        0.58,
+        -0.79,
+        2.09
+      ],
+      "clean": [
+        0.93,
+        0.14,
+        2.1
+      ],
+      "pair": [
+        0.98,
+        -0.6,
+        2.69
+      ],
+      "third": [
+        1.33,
+        -3.69,
+        6.06
+      ],
+      "hard": [
+        -54.28,
+        -62.46,
+        -46.19
+      ],
+      "strict_clean": [
+        0.12,
+        0.0,
+        0.3
+      ],
+      "hit8": [
+        3.24,
+        1.02,
+        6.0
+      ],
+      "dual8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict_hit8": [
+        0.93,
+        0.0,
+        2.39
+      ]
+    },
+    "remove_sma_without_clip": {
+      "orders": [
+        -1.56,
+        -3.5,
+        0.16
+      ],
+      "clean": [
+        2.6,
+        0.69,
+        5.0
+      ],
+      "pair": [
+        -0.87,
+        -3.09,
+        1.13
+      ],
+      "third": [
+        1.5,
+        -5.82,
+        7.61
+      ],
+      "hard": [
+        -61.0,
+        -69.75,
+        -51.4
+      ],
+      "strict_clean": [
+        1.22,
+        0.07,
+        3.3
+      ],
+      "hit8": [
+        7.41,
+        2.94,
+        12.57
+      ],
+      "dual8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict_hit8": [
+        3.24,
+        0.52,
+        6.59
+      ]
+    },
+    "remove_clip_with_sma": {
+      "orders": [
+        8.33,
+        3.62,
+        13.14
+      ],
+      "clean": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pair": [
+        3.47,
+        0.63,
+        6.35
+      ],
+      "third": [
+        12.67,
+        5.41,
+        19.2
+      ],
+      "hard": [
+        0.06,
+        -0.43,
+        0.43
+      ],
+      "strict_clean": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "hit8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "dual8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict_hit8": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "remove_clip_without_sma": {
+      "orders": [
+        6.19,
+        1.63,
+        10.34
+      ],
+      "clean": [
+        1.68,
+        -0.71,
+        4.31
+      ],
+      "pair": [
+        1.62,
+        -1.05,
+        3.94
+      ],
+      "third": [
+        12.85,
+        6.47,
+        18.63
+      ],
+      "hard": [
+        -6.66,
+        -10.04,
+        -2.67
+      ],
+      "strict_clean": [
+        1.1,
+        -0.12,
+        3.16
+      ],
+      "hit8": [
+        4.17,
+        -1.65,
+        10.46
+      ],
+      "dual8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict_hit8": [
+        2.31,
+        -1.04,
+        6.01
+      ]
+    },
+    "interaction": {
+      "orders": [
+        -2.14,
+        -4.35,
+        -0.37
+      ],
+      "clean": [
+        1.68,
+        -0.71,
+        4.31
+      ],
+      "pair": [
+        -1.85,
+        -4.13,
+        0.06
+      ],
+      "third": [
+        0.17,
+        -6.12,
+        6.48
+      ],
+      "hard": [
+        -6.71,
+        -10.07,
+        -2.77
+      ],
+      "strict_clean": [
+        1.1,
+        -0.12,
+        3.16
+      ],
+      "hit8": [
+        4.17,
+        -1.65,
+        10.46
+      ],
+      "dual8": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict_hit8": [
+        2.31,
+        -1.04,
+        6.01
+      ]
+    }
+  }
+}

@@ -1,37 +1,8 @@
 {
-  "status": "passed",
-  "created_at_utc": "2026-11-17T04:01:18.264956+00:00",
-  "rules": [
-    "private_key",
-    "openai_style_key",
-    "github_token",
-    "gitlab_token",
-    "huggingface_token",
-    "aws_access_key",
-    "google_api_key",
-    "slack_token",
-    "jwt_token",
-    "url_password",
-    "literal_secret",
-    "bearer_token"
-  ],
-  "redactions": [],
-  "excluded_by_reason": {
-    "non_source_extension": 375,
-    "over_3_MiB": 2,
-    "credential_or_backup_name": 2
-  },
-  "copied_source_files": 2333,
-  "git_history_included": false,
-  "nested_git_directories_included": false,
-  "source_files_modified_by_export": true,
-  "notebook_outputs_included": false,
-  "remaining_detected_secrets": 0,
-  "scope": "rule-based text and file admission checks; not a claim to detect every possible secret",
-  "delivery_scope": "Nexus-only; 3DGS construction excluded",
-  "modified_delivery_files": [
-    "nexus_3dgs/__init__.py",
-    "scripts/pipeline/check_nexus_timed_event.py"
-  ],
-  "original_development_workspace_modified": false
+  "previous_snapshot": "5832c456a7b2412b12ff77ea1fba9e9cf1cc78a4",
+  "scope": "Added and modified source, documentation and metrics. Original hashes where available in SOURCE_ORIGINS.json. Snapshot hashes in SOURCE_MANIFEST.json excluding itself.",
+  "checks": [
+    "Source selection and path review. Credentials, runtime stores, environments, datasets and weights excluded.",
+    "Regex scan with manual review of matches in eight test files and an environment variable reference in llm_profile.py. No live credentials identified. This cannot guarantee absence of secrets."
+  ]
 }
